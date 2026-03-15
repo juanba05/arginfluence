@@ -60,7 +60,7 @@ def test_config_py_carga_correctamente():
         import config
         assert hasattr(config, 'SCRAPING_BATCH_SIZE')
         assert hasattr(config, 'SCRAPING_MAX_RETRIES')
-        assert hasattr(config, 'NLP_BATCH_SIZE')
+        assert hasattr(config, 'HF_BATCH_SIZE')
         assert config.SCRAPING_BATCH_SIZE <= 500, "SCRAPING_BATCH_SIZE supera el límite de RAM"
     except ImportError as e:
         pytest.fail(f"No se puede importar config.py: {e}")

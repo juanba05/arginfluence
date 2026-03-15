@@ -42,14 +42,23 @@ RSS_MAX_ITEMS = 100              # items máximos por feed
 # Twitter / twscrape
 TWITTER_MAX_TWEETS = 200         # tweets máximos por actor por sesión
 
-# ── Procesamiento NLP ─────────────────────────────────────────────────────────
-NLP_BATCH_SIZE = 200             # documentos por batch en embeddings / NLP
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-SPACY_MODEL = "es_core_news_lg"
+# ── NLP — HuggingFace Inference API (modelos en la nube, no locales) ──────────
+HUGGINGFACE_API_KEY = os.getenv("HUGGINGFACE_API_KEY", "")
 
-# BERTopic
-BERTOPIC_MIN_TOPIC_SIZE = 5      # tamaño mínimo de cluster de tema
-BERTOPIC_N_GRAM_RANGE = (1, 2)
+HF_API_URL_EMBEDDINGS = "https://api-inference.huggingface.co/pipeline/feature-extraction/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+HF_API_URL_SENTIMENT  = "https://api-inference.huggingface.co/models/lxyuan/distilbert-base-multilingual-cased-sentiments-student"
+HF_API_URL_TOPICS     = "https://api-inference.huggingface.co/models/facebook/bart-large-mnli"
+
+HF_BATCH_SIZE    = 20   # máximo de textos por request al free tier
+HF_RETRY_DELAY   = 10   # segundos de espera ante error 503 (modelo cargando)
+HF_RATELIMIT_DELAY = 60 # segundos de espera ante error 429 (rate limit)
+
+TOPIC_CANDIDATES = [
+    "economía y finanzas", "seguridad y policía", "política exterior",
+    "derechos humanos", "medio ambiente", "educación", "salud",
+    "corrupción", "libertad de expresión", "elecciones", "pobreza",
+    "dólar e inflación", "ajuste fiscal", "kirchnerismo", "libertad avanza"
+]
 
 # ── Memoria RAM ───────────────────────────────────────────────────────────────
 RAM_MAX_PROCESSING_GB = 2.0      # límite durante procesamiento activo

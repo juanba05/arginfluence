@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-**Fase:** 1 — Infraestructura base completa
+**Fase:** 2 — Pipeline de procesamiento completo
 **Fecha última actualización:** 2026-03-15
-**Estado general:** Supabase configurado y operativo. Scraper RSS funcional. Todos los smoke tests pasando.
+**Estado general:** Scrapers RSS y Twitter funcionando. Pipeline NLP via HuggingFace API completo. 43/43 tests pasando.
 
 ## Qué está hecho
 
@@ -13,38 +13,50 @@
 - [x] seed_actors.json con 65 actores
 - [x] ideology_labels.json con etiquetas iniciales
 - [x] Estructura de carpetas del proyecto
-- [x] Entorno virtual Python (venv) — Python 3.13.5
-- [x] config.py
+- [x] Entorno virtual Python (venv) — Python 3.13.5 — ~400MB en disco
+- [x] config.py (incluye sección HuggingFace + TOPIC_CANDIDATES)
 - [x] .gitignore
-- [x] Dependencias instaladas en venv (spaCy, Supabase, etc.)
-- [x] .env con credenciales reales
-- [x] Cuenta Supabase configurada (tablas actors y posts creadas, RLS activo)
+- [x] .env con credenciales (Supabase + HuggingFace key pendiente de completar)
+- [x] Supabase configurado — tablas actors, posts, influence_scores — RLS activo
 - [x] 65 actores cargados en Supabase
-- [x] Smoke tests escritos
-- [x] Smoke tests pasando (17/18 sin red, 1 skip esperado)
+- [x] scrapers/rss_scraper.py — completo y testeado
+- [x] scrapers/twitter_scraper.py — twscrape + fallback RSS automático
+- [x] processing/embeddings.py — HuggingFace Inference API, batches, retries
+- [x] processing/sentiment.py — análisis sentimiento + resumen por actor
+- [x] processing/topic_detection.py — zero-shot classification BART
+- [x] processing/influence_scorer.py — PageRank NetworkX + guardado en Supabase
+- [x] Smoke tests: 43/43 pasando (sin red), 4 tests @network disponibles
 
 ## Qué falta (próxima sesión)
 
-1. scrapers/twitter_scraper.py (twscrape + fallback RSS automático)
-2. scrapers/youtube_scraper.py
-3. processing/embeddings.py (sentence-transformers MiniLM)
-4. processing/sentiment.py (pysentimiento)
-5. graph/build_graph.py (NetworkX + PageRank)
-6. dashboard/app.py (Streamlit con botón "Actualizar y Analizar")
+1. scrapers/youtube_scraper.py
+2. processing/emerging_actors.py (detectar @handles nuevos no en seed_actors)
+3. graph/build_graph.py + graph/export_viz.py (Pyvis)
+4. dashboard/app.py (Streamlit — botón "Actualizar y Analizar")
+5. run_pipeline.py (orquestador completo)
+6. Completar HUGGINGFACE_API_KEY en .env para tests @network reales
+7. Limpiar lib/, __pycache__ y actualizar .gitignore (pendiente del diagnóstico)
 
 ## Bugs conocidos
 
-- Python 3.13.5 instalado (CLAUDE.md especifica 3.11). Monitorear compatibilidad al instalar paquetes NLP pesados (spaCy, pysentimiento).
+- pyiceberg y scipy son dependencias indirectas de supabase/networkx — NO desinstalar
+- IPython es dependencia de Pyvis — NO desinstalar
+- Python 3.13.5 (CLAUDE.md especifica 3.11) — sin problemas hasta ahora
 
 ## Decisiones de arquitectura importantes
 
 - Scraping: botón manual únicamente, nunca automático
 - BD principal: Supabase (nube, gratis)
 - Cache local: SQLite solo para sesión activa
+- NLP: HuggingFace Inference API (sin modelos locales, sin GPU)
 - Twitter: twscrape con fallback automático a RSS
 - RAM target: < 2GB en procesamiento, < 300MB en reposo
-- Modelos NLP: spaCy es_core_news_lg + MiniLM-L6 (liviano)
+- PageRank: calculado con NetworkX sobre grafo de menciones reales
 
 ## Notas del desarrollador
 
-- 2026-03-15: Primera sesión. Estructura base creada. venv en Python 3.13.5 (verificar compatibilidad de paquetes NLP al instalar).
+- 2026-03-15: Setup inicial, scrapers RSS y Twitter, Supabase configurado
+- 2026-03-15: Pipeline NLP completo (embeddings, sentiment, topics, influence_scorer)
+  - spaCy/PyTorch/BERTopic desinstalados — reemplazados por HuggingFace API
+  - venv reducido de 2.3GB a ~400MB
+  - scipy y pyiceberg reinstalados (dependencias de networkx y supabase)

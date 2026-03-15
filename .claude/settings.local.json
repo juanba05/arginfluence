@@ -8,7 +8,9 @@
       "Bash(venv/Scripts/python -m pytest tests/test_supabase.py tests/test_graph.py -v)",
       "Bash(venv/Scripts/python -m pytest tests/test_rss.py -v -m \"not network\")",
       "Bash(venv/Scripts/python -m pytest tests/ -v -m \"not network\")",
-      "Bash(cd:*)"
+      "Bash(cd:*)",
+      "Bash(venv/Scripts/python -m pytest tests/ -v -m \"not network\" --tb=no -q)",
+      "Bash(venv/Scripts/python -m pytest tests/ -m \"not network\" --tb=no -q)"
     ]
   }
 }
