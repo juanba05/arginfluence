@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-**Fase:** 0 — Setup inicial en curso
+**Fase:** 1 — Infraestructura base completa
 **Fecha última actualización:** 2026-03-15
-**Estado general:** Estructura de carpetas creada, venv listo, config.py y .gitignore escritos. Falta instalar dependencias y configurar Supabase.
+**Estado general:** Supabase configurado y operativo. Scraper RSS funcional. Todos los smoke tests pasando.
 
 ## Qué está hecho
 
@@ -16,20 +16,21 @@
 - [x] Entorno virtual Python (venv) — Python 3.13.5
 - [x] config.py
 - [x] .gitignore
-- [ ] Dependencias instaladas en venv (spaCy, Supabase, etc.)
-- [ ] .env con credenciales reales
-- [ ] Cuenta Supabase configurada (tablas creadas)
-- [ ] Smoke tests escritos
-- [ ] Smoke tests pasando
+- [x] Dependencias instaladas en venv (spaCy, Supabase, etc.)
+- [x] .env con credenciales reales
+- [x] Cuenta Supabase configurada (tablas actors y posts creadas, RLS activo)
+- [x] 65 actores cargados en Supabase
+- [x] Smoke tests escritos
+- [x] Smoke tests pasando (17/18 sin red, 1 skip esperado)
 
 ## Qué falta (próxima sesión)
 
-1. Crear .env con credenciales de Supabase (usuario lo hace manualmente)
-2. Instalar dependencias en venv: `pip install supabase spacy feedparser twscrape streamlit pyvis networkx bertopic sentence-transformers pysentimiento python-dotenv`
-3. Descargar modelo spaCy: `python -m spacy download es_core_news_lg`
-4. Escribir test_supabase.py y test_graph.py
-5. Crear tablas en Supabase y pasar test_supabase.py
-6. Escribir scrapers/rss_scraper.py
+1. scrapers/twitter_scraper.py (twscrape + fallback RSS automático)
+2. scrapers/youtube_scraper.py
+3. processing/embeddings.py (sentence-transformers MiniLM)
+4. processing/sentiment.py (pysentimiento)
+5. graph/build_graph.py (NetworkX + PageRank)
+6. dashboard/app.py (Streamlit con botón "Actualizar y Analizar")
 
 ## Bugs conocidos
 

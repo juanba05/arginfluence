@@ -7,7 +7,8 @@
       "Bash(venv/Scripts/python -m spacy download es_core_news_lg)",
       "Bash(venv/Scripts/python -m pytest tests/test_supabase.py tests/test_graph.py -v)",
       "Bash(venv/Scripts/python -m pytest tests/test_rss.py -v -m \"not network\")",
-      "Bash(venv/Scripts/python -m pytest tests/ -v -m \"not network\")"
+      "Bash(venv/Scripts/python -m pytest tests/ -v -m \"not network\")",
+      "Bash(cd:*)"
     ]
   }
 }
