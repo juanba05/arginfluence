@@ -84,13 +84,16 @@ def test_actors_json_carga():
         pytest.skip(f"seed_actors.json no encontrado en {SEED_ACTORS_PATH}")
 
     with open(SEED_ACTORS_PATH, encoding="utf-8") as f:
-        actors = json.load(f)
+        data = json.load(f)
 
-    assert isinstance(actors, list), "seed_actors.json debe ser una lista"
-    assert len(actors) > 0, "seed_actors.json está vacío"
+    assert isinstance(data, dict), "seed_actors.json debe ser un objeto con clave 'actors'"
+    assert "actors" in data, "seed_actors.json debe tener clave 'actors'"
+    actors = data["actors"]
+    assert isinstance(actors, list), "data['actors'] debe ser una lista"
+    assert len(actors) > 0, "La lista de actores está vacía"
 
-    # Verificar campos obligatorios en el primer actor
-    required_fields = {"id", "name"}
+    # Verificar campos obligatorios en los primeros actores
+    required_fields = {"id", "nombre"}
     for actor in actors[:5]:  # revisar solo los primeros 5
         missing = required_fields - set(actor.keys())
         assert not missing, f"Actor sin campos requeridos: {missing} en {actor}"

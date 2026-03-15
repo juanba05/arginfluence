@@ -1,0 +1,545 @@
+{
+  "version": "1.0",
+  "total": 65,
+  "last_updated": "2025-03",
+  "actors": [
+    {
+      "id": "milei_javier",
+      "nombre": "Javier Milei",
+      "twitter": "@JMilei",
+      "categoria": "politico",
+      "cargo_actual": "Presidente de la Nación",
+      "partido": "La Libertad Avanza",
+      "activo": true
+    },
+    {
+      "id": "villarruel_victoria",
+      "nombre": "Victoria Villarruel",
+      "twitter": "@VickyVillarruel",
+      "categoria": "politico",
+      "cargo_actual": "Vicepresidenta de la Nación",
+      "partido": "La Libertad Avanza",
+      "activo": true
+    },
+    {
+      "id": "caputo_luis",
+      "nombre": "Luis Caputo",
+      "twitter": "@LuisCaputoAR",
+      "categoria": "politico",
+      "cargo_actual": "Ministro de Economía",
+      "partido": "La Libertad Avanza",
+      "activo": true
+    },
+    {
+      "id": "francos_guillermo",
+      "nombre": "Guillermo Francos",
+      "twitter": "@FrancosGH",
+      "categoria": "politico",
+      "cargo_actual": "Jefe de Gabinete",
+      "partido": "La Libertad Avanza",
+      "activo": true
+    },
+    {
+      "id": "marra_ramiro",
+      "nombre": "Ramiro Marra",
+      "twitter": "@RamiroMarra",
+      "categoria": "politico",
+      "cargo_actual": "Diputado Nacional",
+      "partido": "La Libertad Avanza",
+      "activo": true
+    },
+    {
+      "id": "piparo_carolina",
+      "nombre": "Carolina Píparo",
+      "twitter": "@CPiparo",
+      "categoria": "politico",
+      "cargo_actual": "Diputada Nacional",
+      "partido": "La Libertad Avanza",
+      "activo": true
+    },
+    {
+      "id": "macri_mauricio",
+      "nombre": "Mauricio Macri",
+      "twitter": "@mauriciomacri",
+      "categoria": "politico",
+      "cargo_actual": "Presidente PRO",
+      "partido": "PRO",
+      "activo": true
+    },
+    {
+      "id": "bullrich_patricia",
+      "nombre": "Patricia Bullrich",
+      "twitter": "@PatoBullrich",
+      "categoria": "politico",
+      "cargo_actual": "Ministra de Seguridad",
+      "partido": "PRO",
+      "activo": true
+    },
+    {
+      "id": "larreta_horacio",
+      "nombre": "Horacio Rodríguez Larreta",
+      "twitter": "@horaciorlarreta",
+      "categoria": "politico",
+      "cargo_actual": "Ex Jefe de Gobierno CABA",
+      "partido": "PRO",
+      "activo": true
+    },
+    {
+      "id": "lousteau_martin",
+      "nombre": "Martín Lousteau",
+      "twitter": "@GugaLusto",
+      "categoria": "politico",
+      "cargo_actual": "Senador Nacional",
+      "partido": "UCR",
+      "activo": true
+    },
+    {
+      "id": "manes_facundo",
+      "nombre": "Facundo Manes",
+      "twitter": "@FacundoManes",
+      "categoria": "politico",
+      "cargo_actual": "Diputado Nacional",
+      "partido": "UCR",
+      "activo": true
+    },
+    {
+      "id": "monzo_emilio",
+      "nombre": "Emilio Monzó",
+      "twitter": "@EmilioMonzo",
+      "categoria": "politico",
+      "cargo_actual": "Diputado Nacional",
+      "partido": "PRO",
+      "activo": true
+    },
+    {
+      "id": "massa_sergio",
+      "nombre": "Sergio Massa",
+      "twitter": "@SergioMassa",
+      "categoria": "politico",
+      "cargo_actual": "Ex Ministro de Economía / Diputado",
+      "partido": "Unión por la Patria",
+      "activo": true
+    },
+    {
+      "id": "kicillof_axel",
+      "nombre": "Axel Kicillof",
+      "twitter": "@Kicillofok",
+      "categoria": "politico",
+      "cargo_actual": "Gobernador Provincia de Buenos Aires",
+      "partido": "Unión por la Patria",
+      "activo": true
+    },
+    {
+      "id": "depedro_wado",
+      "nombre": "Eduardo 'Wado' de Pedro",
+      "twitter": "@wadodecorrido",
+      "categoria": "politico",
+      "cargo_actual": "Diputado Nacional",
+      "partido": "La Cámpora / Unión por la Patria",
+      "activo": true
+    },
+    {
+      "id": "kirchner_maximo",
+      "nombre": "Máximo Kirchner",
+      "twitter": "@maximok_",
+      "categoria": "politico",
+      "cargo_actual": "Diputado Nacional",
+      "partido": "La Cámpora",
+      "activo": true
+    },
+    {
+      "id": "kirchner_cristina",
+      "nombre": "Cristina Fernández de Kirchner",
+      "twitter": "@CFKArgentina",
+      "categoria": "politico",
+      "cargo_actual": "Expresidenta / Liderazgo PJ",
+      "partido": "Unión por la Patria",
+      "activo": true
+    },
+    {
+      "id": "grabois_juan",
+      "nombre": "Juan Grabois",
+      "twitter": "@JuanGrabois",
+      "categoria": "politico",
+      "cargo_actual": "Dirigente social / referente político",
+      "partido": "Movimiento de Trabajadores Excluidos",
+      "activo": true
+    },
+    {
+      "id": "feinmann_eduardo",
+      "nombre": "Eduardo Feinmann",
+      "twitter": "@edufeinmann",
+      "categoria": "periodista",
+      "medio_principal": "LN+ / Radio Mitre",
+      "activo": true
+    },
+    {
+      "id": "viale_jonatan",
+      "nombre": "Jonatan Viale",
+      "twitter": "@JonatanViale",
+      "categoria": "periodista",
+      "medio_principal": "LN+",
+      "activo": true
+    },
+    {
+      "id": "etchecopar_baby",
+      "nombre": "Baby Etchecopar",
+      "twitter": "@etchecopar_baby",
+      "categoria": "periodista",
+      "medio_principal": "Radio 10",
+      "activo": true
+    },
+    {
+      "id": "majul_luis",
+      "nombre": "Luis Majul",
+      "twitter": "@luismajul",
+      "categoria": "periodista",
+      "medio_principal": "TN / LN+",
+      "activo": true
+    },
+    {
+      "id": "leuco_alfredo",
+      "nombre": "Alfredo Leuco",
+      "twitter": "@alfredoleuco",
+      "categoria": "periodista",
+      "medio_principal": "Radio Mitre",
+      "activo": true
+    },
+    {
+      "id": "bonelli_marcelo",
+      "nombre": "Marcelo Bonelli",
+      "twitter": "@mbonelli1",
+      "categoria": "periodista",
+      "medio_principal": "Radio Mitre / Clarín",
+      "activo": true
+    },
+    {
+      "id": "castro_nelson",
+      "nombre": "Nelson Castro",
+      "twitter": "@NelsonCastroOk",
+      "categoria": "periodista",
+      "medio_principal": "TN",
+      "activo": true
+    },
+    {
+      "id": "borghi_sandra",
+      "nombre": "Sandra Borghi",
+      "twitter": "@SandraBorghi",
+      "categoria": "periodista",
+      "medio_principal": "TN",
+      "activo": true
+    },
+    {
+      "id": "schargrodsky_ivan",
+      "nombre": "Iván Schargrodsky",
+      "twitter": "@ivanschargrod",
+      "categoria": "periodista",
+      "medio_principal": "Independiente",
+      "activo": true
+    },
+    {
+      "id": "lacunza_sebastian",
+      "nombre": "Sebastián Lacunza",
+      "twitter": "@slacunza",
+      "categoria": "periodista",
+      "medio_principal": "The Guardian / AFP",
+      "activo": true
+    },
+    {
+      "id": "genoud_diego",
+      "nombre": "Diego Genoud",
+      "twitter": "@diegogenoud",
+      "categoria": "periodista",
+      "medio_principal": "Cenital",
+      "activo": true
+    },
+    {
+      "id": "geuna_luciana",
+      "nombre": "Luciana Geuna",
+      "twitter": "@lucigeuna",
+      "categoria": "periodista",
+      "medio_principal": "CNN Radio",
+      "activo": true
+    },
+    {
+      "id": "tenembaum_ernesto",
+      "nombre": "Ernesto Tenembaum",
+      "twitter": "@tenembaum",
+      "categoria": "periodista",
+      "medio_principal": "Radio Con Vos",
+      "activo": true
+    },
+    {
+      "id": "odonnell_maria",
+      "nombre": "María O'Donnell",
+      "twitter": "@mariaeodonnell",
+      "categoria": "periodista",
+      "medio_principal": "Radio Con Vos",
+      "activo": true
+    },
+    {
+      "id": "lijalad_ari",
+      "nombre": "Ari Lijalad",
+      "twitter": "@arilijalad",
+      "categoria": "periodista",
+      "medio_principal": "Cenital",
+      "activo": true
+    },
+    {
+      "id": "verbitsky_horacio",
+      "nombre": "Horacio Verbitsky",
+      "twitter": "@ververbits",
+      "categoria": "periodista",
+      "medio_principal": "El Cohete a la Luna",
+      "activo": true
+    },
+    {
+      "id": "medio_lanacion",
+      "nombre": "La Nación",
+      "twitter": "@LANACION",
+      "categoria": "medio",
+      "rss": "https://www.lanacion.com.ar/arc/outboundfeeds/rss/",
+      "activo": true
+    },
+    {
+      "id": "medio_clarin",
+      "nombre": "Clarín",
+      "twitter": "@clarincom",
+      "categoria": "medio",
+      "rss": "https://www.clarin.com/rss/",
+      "activo": true
+    },
+    {
+      "id": "medio_infobae",
+      "nombre": "Infobae",
+      "twitter": "@infobae",
+      "categoria": "medio",
+      "rss": "https://www.infobae.com/feeds/rss/",
+      "activo": true
+    },
+    {
+      "id": "medio_infobae_politica",
+      "nombre": "Infobae Política",
+      "twitter": "@infobae",
+      "categoria": "medio",
+      "rss": "https://www.infobae.com/feeds/rss/politica/",
+      "activo": true
+    },
+    {
+      "id": "medio_ambito",
+      "nombre": "Ámbito Financiero",
+      "twitter": "@Ambitocom",
+      "categoria": "medio",
+      "rss": "https://www.ambito.com/rss/pages/economia.xml",
+      "activo": true
+    },
+    {
+      "id": "medio_tn",
+      "nombre": "TN (Todo Noticias)",
+      "twitter": "@todonoticias",
+      "categoria": "medio",
+      "rss": "https://tn.com.ar/feed/",
+      "activo": true
+    },
+    {
+      "id": "medio_perfil",
+      "nombre": "Perfil",
+      "twitter": "@perfilcom",
+      "categoria": "medio",
+      "rss": "https://www.perfil.com/feed",
+      "activo": true
+    },
+    {
+      "id": "medio_c5n",
+      "nombre": "C5N",
+      "twitter": "@C5N",
+      "categoria": "medio",
+      "rss": null,
+      "activo": true
+    },
+    {
+      "id": "medio_pagina12",
+      "nombre": "Página 12",
+      "twitter": "@pagina12",
+      "categoria": "medio",
+      "rss": "https://www.pagina12.com.ar/rss/portada",
+      "activo": true
+    },
+    {
+      "id": "medio_eldestape",
+      "nombre": "El Destape",
+      "twitter": "@eldestapeweb",
+      "categoria": "medio",
+      "rss": "https://www.eldestapeweb.com/rss.xml",
+      "activo": true
+    },
+    {
+      "id": "laje_agustin",
+      "nombre": "Agustín Laje",
+      "twitter": "@AgustinLaje",
+      "categoria": "influencer",
+      "perfil": "Ideólogo conservador, referente cultural anti-woke regional",
+      "activo": true
+    },
+    {
+      "id": "marquez_nicolas",
+      "nombre": "Nicolás Márquez",
+      "twitter": "@NicolasMarquez7",
+      "categoria": "influencer",
+      "perfil": "Co-autor con Laje, historia revisionista derecha",
+      "activo": true
+    },
+    {
+      "id": "lemoine_lilia",
+      "nombre": "Lilia Lemoine",
+      "twitter": "@LiliaLemoine",
+      "categoria": "influencer",
+      "perfil": "Diputada LLA, origen influencer digital, cosplayer-política",
+      "activo": true
+    },
+    {
+      "id": "benegas_lynch_bertie",
+      "nombre": "Bertie Benegas Lynch",
+      "twitter": "@bertie_bl",
+      "categoria": "influencer",
+      "perfil": "Referente libertario joven, familia histórica del liberalismo argentino",
+      "activo": true
+    },
+    {
+      "id": "gutierrez_inaki",
+      "nombre": "Iñaki Gutiérrez",
+      "twitter": "@inakgutierrez",
+      "categoria": "influencer",
+      "perfil": "Influencer digital LLA, contenido político masivo pro-gobierno",
+      "activo": true
+    },
+    {
+      "id": "el_presto",
+      "nombre": "El Presto",
+      "twitter": "@ElPresto_",
+      "categoria": "influencer",
+      "perfil": "Influencer libertario masivo, sátira y contenido viral pro-LLA",
+      "activo": true
+    },
+    {
+      "id": "sotelo_nahuel",
+      "nombre": "Nahuel Sotelo",
+      "twitter": "@NahuelSotelo_",
+      "categoria": "influencer",
+      "perfil": "Comunicador digital LLA, alcance joven, contenido ideológico",
+      "activo": true
+    },
+    {
+      "id": "mondino_diana",
+      "nombre": "Diana Mondino",
+      "twitter": "@dianamondino",
+      "categoria": "influencer",
+      "perfil": "Ex canciller LLA, ultraliberal, perfil técnico-digital activo",
+      "activo": true
+    },
+    {
+      "id": "fernandez_ofelia",
+      "nombre": "Ofelia Fernández",
+      "twitter": "@ofelifernandez",
+      "categoria": "influencer",
+      "perfil": "Legisladora CABA, izquierda feminista joven, La Cámpora",
+      "activo": true
+    },
+    {
+      "id": "rosemblat_pedro",
+      "nombre": "Pedro Rosemblat",
+      "twitter": "@pedrorose_",
+      "categoria": "influencer",
+      "perfil": "La Cámpora digital, entrevistador político militante",
+      "activo": true
+    },
+    {
+      "id": "peker_luciana",
+      "nombre": "Luciana Peker",
+      "twitter": "@lucianapeker",
+      "categoria": "influencer",
+      "perfil": "Feminismo kirchnerista, referente género y política",
+      "activo": true
+    },
+    {
+      "id": "almeyda_tati",
+      "nombre": "Tati Almeyda",
+      "twitter": "@tatialmeyda",
+      "categoria": "influencer",
+      "perfil": "Comunicadora social K, humor político peronista masivo",
+      "activo": true
+    },
+    {
+      "id": "rebord_tomas",
+      "nombre": "Tomás Rebord",
+      "twitter": "@tomirebord",
+      "categoria": "influencer",
+      "perfil": "Entrevistador digital masivo, izquierda cultural, no militante directo",
+      "activo": true
+    },
+    {
+      "id": "garganta_poderosa",
+      "nombre": "La Garganta Poderosa",
+      "twitter": "@GargantaPoderosa",
+      "categoria": "influencer",
+      "perfil": "Comunicación popular, movimientos sociales, villas, anti-ajuste",
+      "activo": true
+    },
+    {
+      "id": "mengolini_julia",
+      "nombre": "Julia Mengolini",
+      "twitter": "@juliamengolini",
+      "categoria": "influencer",
+      "perfil": "Comunicadora feminista, Furiosa (podcast), militante declarada",
+      "activo": true
+    },
+    {
+      "id": "bercovich_alejandro",
+      "nombre": "Alejandro Bercovich",
+      "twitter": "@bercovskyale",
+      "categoria": "influencer",
+      "perfil": "Economista crítico LLA, Radio Con Vos, analítica de datos",
+      "activo": true
+    },
+    {
+      "id": "alvarez_agis_emmanuel",
+      "nombre": "Emmanuel Álvarez Agis",
+      "twitter": "@eaagis",
+      "categoria": "influencer",
+      "perfil": "Economista heterodoxo, ex viceministro Economía, crítico del ajuste",
+      "activo": true
+    },
+    {
+      "id": "tetaz_martin",
+      "nombre": "Martín Tetaz",
+      "twitter": "@martintetaz",
+      "categoria": "influencer",
+      "perfil": "Economista liberal, diputado UCR, comunicador técnico masivo",
+      "activo": true
+    },
+    {
+      "id": "pagni_carlos",
+      "nombre": "Carlos Pagni",
+      "twitter": "@CarlosPagni",
+      "categoria": "influencer",
+      "perfil": "La Nación/LN+, análisis político de largo plazo, no alineado",
+      "activo": true
+    },
+    {
+      "id": "tow_andy",
+      "nombre": "Andy Tow",
+      "twitter": "@andy_tow",
+      "categoria": "influencer",
+      "perfil": "Analista electoral independiente, datos electorales, neutral",
+      "activo": true
+    },
+    {
+      "id": "vilker_shila",
+      "nombre": "Shila Vilker",
+      "twitter": "@shilavilker",
+      "categoria": "influencer",
+      "perfil": "Consultora política, análisis opinión pública, no militante",
+      "activo": true
+    }
+  ]
+}
