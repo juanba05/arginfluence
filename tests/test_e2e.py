@@ -257,6 +257,62 @@ class TestExportViz:
         assert "Actor A" in contenido
         assert "Actor B" not in contenido
 
+    def test_html_contiene_leyenda(self, tmp_path):
+        """El HTML generado debe contener el texto de la leyenda."""
+        labels_path = tmp_path / "ideology_labels.json"
+        labels_path.write_text(json.dumps(ETIQUETAS_MINIMAS), encoding="utf-8")
+        output_path = tmp_path / "test_leyenda.html"
+
+        import graph.export_viz as ev
+        with patch.object(ev, "IDEOLOGY_LABELS_PATH", labels_path):
+            result_path = ev.export_to_html(self._make_test_graph(), str(output_path))
+
+        contenido = Path(result_path).read_text(encoding="utf-8")
+        # La leyenda usa entidad HTML para "ó" → "&#243;"
+        assert "mo leer este grafo" in contenido.lower() or "legend-panel" in contenido
+
+    def test_html_contiene_colores_ideologicos(self, tmp_path):
+        """El HTML debe contener los 5 colores del espectro de ideology_labels.json."""
+        labels_path = tmp_path / "ideology_labels.json"
+        labels_path.write_text(json.dumps(ETIQUETAS_MINIMAS), encoding="utf-8")
+        output_path = tmp_path / "test_colores.html"
+
+        import graph.export_viz as ev
+        with patch.object(ev, "IDEOLOGY_LABELS_PATH", labels_path):
+            result_path = ev.export_to_html(self._make_test_graph(), str(output_path))
+
+        contenido = Path(result_path).read_text(encoding="utf-8")
+        for color in ETIQUETAS_MINIMAS["colores_grafo"].values():
+            assert color.lower() in contenido.lower(), \
+                f"Color {color} no encontrado en el HTML"
+
+    def test_html_menos_de_5mb(self, tmp_path):
+        """El HTML generado debe pesar menos de 5 MB."""
+        labels_path = tmp_path / "ideology_labels.json"
+        labels_path.write_text(json.dumps(ETIQUETAS_MINIMAS), encoding="utf-8")
+        output_path = tmp_path / "test_size.html"
+
+        import graph.export_viz as ev
+        with patch.object(ev, "IDEOLOGY_LABELS_PATH", labels_path):
+            result_path = ev.export_to_html(self._make_test_graph(), str(output_path))
+
+        size_bytes = Path(result_path).stat().st_size
+        assert size_bytes < 5 * 1024 * 1024, \
+            f"HTML demasiado grande: {size_bytes // 1024} KB (máx 5 MB)"
+
+    def test_html_contiene_panel_detalle(self, tmp_path):
+        """El HTML debe tener el div id='detail-panel' para el panel lateral."""
+        labels_path = tmp_path / "ideology_labels.json"
+        labels_path.write_text(json.dumps(ETIQUETAS_MINIMAS), encoding="utf-8")
+        output_path = tmp_path / "test_panel.html"
+
+        import graph.export_viz as ev
+        with patch.object(ev, "IDEOLOGY_LABELS_PATH", labels_path):
+            result_path = ev.export_to_html(self._make_test_graph(), str(output_path))
+
+        contenido = Path(result_path).read_text(encoding="utf-8")
+        assert 'id="detail-panel"' in contenido
+
 
 class TestRunPipeline:
     """Prueba el orquestador run_pipeline.run() con todo mockeado."""

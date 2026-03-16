@@ -4,7 +4,7 @@
 
 **Fase:** 3 — Ciclo completo end-to-end funcionando
 **Fecha última actualización:** 2026-03-15
-**Estado general:** Pipeline completo de 10 etapas operativo. Dashboard Streamlit listo. 65/65 tests pasando (sin red), 5 tests @network disponibles.
+**Estado general:** Pipeline completo de 10 etapas operativo. Dashboard Streamlit listo. 69/69 tests pasando (sin red), 5 tests @network disponibles.
 
 ## Qué está hecho
 
@@ -28,11 +28,11 @@
 - [x] processing/emerging_actors.py — detecta @handles no mapeados en seed_actors
 - [x] processing/synchrony_detector.py — similitud coseno en ventanas de 6hs, tabla synchrony_scores
 - [x] graph/build_graph.py — DiGraph NetworkX con layout ideológico (spring_layout seeded por espectro)
-- [x] graph/export_viz.py — Pyvis HTML con física desactivada, posiciones fijas, node_size por influencia_social
+- [x] graph/export_viz.py — Pyvis HTML con panel de detalle lateral, leyenda fija, título, controles, hover de aristas
 - [x] dashboard/app.py — Streamlit, 6 secciones, tabs Rankings, selector tamaño nodo, filtros sidebar
 - [x] run_pipeline.py — orquestador 10 etapas, try/except por etapa, progress callback
 - [x] tests/test_e2e.py — smoke tests end-to-end: grafo, exportación HTML, pipeline, dashboard import
-- [x] 65/65 tests pasando (sin red), 5 tests @network disponibles
+- [x] 69/69 tests pasando (sin red), 5 tests @network disponibles
 - [x] Soft tags: 20 tags (método Recfluence), todos los actores etiquetados
 - [x] social_influence_scores tabla en Supabase con engagement + PageRank compuesto
 - [x] synchrony_scores tabla en Supabase
@@ -98,6 +98,17 @@ python run_pipeline.py
   - tests/test_e2e.py: 10 smoke tests, todos pasando
   - HF API URL migrada a router.huggingface.co
   - 52/52 tests totales pasando sin red
+- 2026-03-15: Legibilidad completa del grafo HTML
+  - export_viz.py: panel lateral de detalle al clic (nombre, influencia, engagement, tags, menciones)
+  - Leyenda fija top-right (colores leídos de ideology_labels.json, no hardcodeados)
+  - Título y subtítulo con timestamp de último update
+  - Hover en nodo: aristas conectadas en naranja (#FF6B35), resto en 10% opacidad
+  - Tooltip HTML formateado con influencia, engagement, temas, soft tags
+  - Barra de controles: Resetear vista, Mostrar todos, Solo conexiones ≥3, Buscar actor
+  - nodeAttrData JS embebido con menciona_a/lo_mencionan para el panel
+  - 4 tests nuevos: leyenda, colores, tamaño <5MB, panel detail-panel
+  - 69/69 tests pasando sin red
+
 - 2026-03-15: Soft tags (Recfluence) + Sincronización + Social Influence Score
   - ideology_labels.json v1.1: 20 soft_tags para 65 actores
   - processing/synchrony_detector.py: 3 pares significativos detectados (120x, 60x, 40x)
