@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from config import (
     SEED_ACTORS_PATH,
+    IDEOLOGY_LABELS_PATH,
     SUPABASE_URL,
     SUPABASE_KEY,
     LOG_FORMAT,
@@ -147,6 +148,32 @@ def _agrupar_por_ventana(
     return grupos
 
 
+def _cargar_metadatos_actores() -> dict[str, dict]:
+    """
+    Carga categoria y espectro de cada actor desde archivos JSON locales.
+    Devuelve dict {actor_id: {"categoria": str, "espectro": str}}.
+    """
+    try:
+        import json
+        with open(SEED_ACTORS_PATH, encoding="utf-8") as f:
+            actores = json.load(f)["actors"]
+        cat_map = {a["id"]: a.get("categoria", "") for a in actores}
+
+        with open(IDEOLOGY_LABELS_PATH, encoding="utf-8") as f:
+            labels = json.load(f)["labels"]
+
+        return {
+            actor_id: {
+                "categoria": cat_map.get(actor_id, ""),
+                "espectro": info.get("espectro", "C"),
+            }
+            for actor_id, info in labels.items()
+        }
+    except Exception as e:
+        logger.warning(f"[synchrony] no se pudo cargar metadatos: {e}")
+        return {}
+
+
 # ── Funciones públicas ────────────────────────────────────────────────────────
 
 def detect_synchrony(
@@ -179,6 +206,7 @@ def detect_synchrony(
         logger.info("[synchrony] sin posts con embeddings para analizar")
         return []
 
+    meta = _cargar_metadatos_actores()
     grupos = _agrupar_por_ventana(posts, time_window_hours)
 
     # Actores con posts en el período
@@ -197,12 +225,29 @@ def detect_synchrony(
             embeddings_por_ventana[(actor_id, ventana)] = _promedio_vectores(embeddings)
 
     total_ventanas = (dias * 24) // time_window_hours
+    MIN_POSTS = 20  # FILTRO 4: mínimo de posts por actor en el período
+
+    # Contar posts totales por actor en el período analizado
+    posts_por_actor: dict[str, int] = defaultdict(int)
+    for post in posts:
+        posts_por_actor[post["actor_id"]] += 1
 
     resultados = []
     pares = list(combinations(actores_con_posts, 2))
     logger.info(f"[synchrony] analizando {len(pares)} pares de actores...")
 
     for actor_a, actor_b in pares:
+        meta_a = meta.get(actor_a, {})
+        meta_b = meta.get(actor_b, {})
+
+        # FILTRO 1: Excluir pares donde ambos son medios (ruido estructural)
+        if meta_a.get("categoria") == "medio" and meta_b.get("categoria") == "medio":
+            continue
+
+        # FILTRO 4: Mínimo de posts para que el par sea analizable
+        if posts_por_actor[actor_a] < MIN_POSTS or posts_por_actor[actor_b] < MIN_POSTS:
+            continue
+
         ventanas_a = ventanas_por_actor[actor_a]
         ventanas_b = ventanas_por_actor[actor_b]
         ventanas_comunes = ventanas_a & ventanas_b
@@ -218,7 +263,7 @@ def detect_synchrony(
             if emb_a and emb_b and _coseno(emb_a, emb_b) >= similarity_threshold:
                 sincronizadas += 1
 
-        # Línea base: prob(A publica en ventana) * prob(B publica en ventana) * total_ventanas
+        # Línea base real: prob(A publica) * prob(B publica) * total_ventanas
         p_a = len(ventanas_a) / max(total_ventanas, 1)
         p_b = len(ventanas_b) / max(total_ventanas, 1)
         esperadas = p_a * p_b * total_ventanas
@@ -227,7 +272,23 @@ def detect_synchrony(
             continue
 
         ratio = sincronizadas / esperadas
-        es_significativo = ratio >= 2.0 and sincronizadas >= 2
+
+        # FILTRO 2: Tasa base alta → ambos publican muy frecuentemente,
+        # la coincidencia de ventanas es esperable y no indica sincronización
+        tasa_comunes = len(ventanas_comunes) / max(total_ventanas, 1)
+        tasa_base_alta = tasa_comunes > 0.3
+
+        # FILTRO 3: Mismo espectro → umbral más estricto
+        # (medios del mismo bloque suelen cubrir los mismos temas por definición)
+        mismo_espectro = meta_a.get("espectro") == meta_b.get("espectro")
+        ratio_min = 3.0 if mismo_espectro else 1.8
+        if tasa_base_alta:
+            ratio_min = max(ratio_min, 3.5)
+
+        es_significativo = ratio >= ratio_min and sincronizadas >= 2
+
+        # es_ruido_probable: señal de que la sincronización puede ser espuria
+        es_ruido_probable = (mismo_espectro and ratio < 3.0) or (tasa_base_alta and ratio < 3.5)
 
         resultados.append({
             "actor_a": actor_a,
@@ -239,14 +300,16 @@ def detect_synchrony(
             "ventanas_sincronizadas": sincronizadas,
             "ventanas_esperadas": round(esperadas, 2),
             "ratio": round(ratio, 3),
+            "ratio_min_usado": ratio_min,
             "es_significativo": es_significativo,
+            "es_ruido_probable": es_ruido_probable,
         })
 
     resultados.sort(key=lambda x: x["ratio"], reverse=True)
     significativos = sum(1 for r in resultados if r["es_significativo"])
     logger.info(
         f"[synchrony] {len(resultados)} pares analizados, "
-        f"{significativos} con sincronización significativa (ratio ≥ 2.0)"
+        f"{significativos} con sincronización significativa (umbral dinámico 1.8–3.5)"
     )
     return resultados
 
@@ -310,6 +373,7 @@ def guardar_en_supabase(resultados: list[dict]) -> None:
                 "sync_score": r["sync_score"],
                 "ratio": r["ratio"],
                 "ventanas_sincronizadas": r["ventanas_sincronizadas"],
+                "es_ruido_probable": r.get("es_ruido_probable", False),
                 "timestamp_calculado": ahora,
             }
             for r in significativos

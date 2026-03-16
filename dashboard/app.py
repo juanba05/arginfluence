@@ -107,6 +107,78 @@ def _cargar_emergentes() -> list[dict]:
         return []
 
 
+# ── Estado del sistema ────────────────────────────────────────────────────────
+
+def _leer_ultimo_run() -> dict | None:
+    """Lee el último registro de pipeline_runs desde Supabase."""
+    try:
+        from supabase import create_client
+        from config import SUPABASE_URL, SUPABASE_KEY
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        resp = (
+            client.table("pipeline_runs")
+            .select("*")
+            .order("started_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+        data = resp.data or []
+        return data[0] if data else None
+    except Exception:
+        return None
+
+
+def _seccion_estado_sistema():
+    """Muestra el estado del último pipeline run al tope del dashboard."""
+    ultimo = _leer_ultimo_run()
+
+    if not ultimo:
+        st.info("Sin runs registrados. Ejecutá el pipeline para ver el estado del sistema.")
+        return
+
+    estado = ultimo.get("estado", "?")
+    started = ultimo.get("started_at", "")[:16].replace("T", " ")
+    finished = (ultimo.get("finished_at") or "")[:16].replace("T", " ")
+    etapas_ok = ultimo.get("etapas_ok", 0)
+    etapas_total = ultimo.get("etapas_total", 0)
+    total_posts = ultimo.get("total_posts", 0)
+    actores = ultimo.get("actores_con_posts", 0)
+    twitter_ok = ultimo.get("twitter_tiene_datos", False)
+
+    with st.expander("📊 Estado del sistema", expanded=(estado != "completado")):
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            icono = "✅" if estado == "completado" else ("⚠️" if estado == "parcial" else "🔄")
+            st.metric("Último run", f"{icono} {estado}", delta=started)
+        with col2:
+            st.metric("Etapas OK", f"{etapas_ok}/{etapas_total}")
+        with col3:
+            st.metric("Posts totales", total_posts)
+        with col4:
+            st.metric("Actores con datos", actores)
+
+        if not twitter_ok:
+            st.warning(
+                "⚠️ **Twitter sin datos reales** — el grafo solo incluye menciones de medios RSS. "
+                "Configurá twscrape con cuentas reales para mejorar la cobertura."
+            )
+
+        # Detalle por etapa
+        detalle_raw = ultimo.get("etapas_detalle")
+        if detalle_raw:
+            try:
+                detalle = json.loads(detalle_raw) if isinstance(detalle_raw, str) else detalle_raw
+                cols = st.columns(len(detalle))
+                for col, (etapa, ok) in zip(cols, detalle.items()):
+                    with col:
+                        st.markdown(
+                            f"{'✅' if ok else '❌'} <small>{etapa}</small>",
+                            unsafe_allow_html=True,
+                        )
+            except Exception:
+                pass
+
+
 # ── Pipeline ──────────────────────────────────────────────────────────────────
 
 def _correr_pipeline() -> dict[str, bool]:
@@ -413,7 +485,7 @@ def _seccion_sincronizacion():
         "Basado en: *Unveiling political influence through social media* "
         "(Frontiers in Political Science, 2025). "
         "Detecta pares que publican sobre los mismos temas en ventanas de 6 horas "
-        "con una frecuencia mayor a la esperada por azar (ratio ≥ 2.0)."
+        "con una frecuencia mayor a la esperada por azar (umbral dinámico: 1.8× diferente espectro, 3.0× mismo espectro)."
     )
 
     try:
@@ -439,17 +511,34 @@ def _seccion_sincronizacion():
         )
         return
 
-    rows = [
-        {
+    inusuales = [p for p in pares if not p.get("es_ruido_probable", False)]
+    ruido = [p for p in pares if p.get("es_ruido_probable", False)]
+
+    def _fila(p: dict) -> dict:
+        return {
             "Actor A": nombres.get(p["actor_a"], p["actor_a"]),
             "Actor B": nombres.get(p["actor_b"], p["actor_b"]),
             "Ratio": f"{p['ratio']:.2f}x",
             "Ventanas sync": p["ventanas_sincronizadas"],
             "Similitud": f"{p['sync_score']:.3f}",
         }
-        for p in pares
-    ]
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+
+    if inusuales:
+        st.subheader("🔴 Sincronización inusual")
+        st.caption(
+            "Pares que superan el umbral estricto — sincronización entre espectros distintos "
+            "o con ratio muy alto. Más relevante para análisis de coordinación."
+        )
+        st.dataframe([_fila(p) for p in inusuales], use_container_width=True, hide_index=True)
+
+    if ruido:
+        with st.expander(f"🔵 Sincronización esperable ({len(ruido)} pares)", expanded=False):
+            st.caption(
+                "Pares del mismo espectro o con alta tasa base — "
+                "la coincidencia temática es estructural, no necesariamente coordinada."
+            )
+            st.dataframe([_fila(p) for p in ruido], use_container_width=True, hide_index=True)
+
     st.caption("Ratio = veces que publican sobre el mismo tema respecto a lo esperado por azar.")
 
 
@@ -488,6 +577,7 @@ def _seccion_emergentes():
 def main():
     """Punto de entrada del dashboard. Renderiza todas las secciones en orden."""
     _seccion_boton()
+    _seccion_estado_sistema()
     _seccion_grafo()
     st.divider()
     _seccion_rankings()

@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-**Fase:** 3 — Ciclo completo end-to-end funcionando
+**Fase:** 4 — Mejoras críticas aplicadas
 **Fecha última actualización:** 2026-03-15
-**Estado general:** Pipeline completo de 10 etapas operativo. Dashboard Streamlit listo. 69/69 tests pasando (sin red), 5 tests @network disponibles.
+**Estado general:** Pipeline completo de 11 etapas operativo. Dashboard Streamlit con estado del sistema. 83/83 tests pasando (sin red), 9 tests @network disponibles.
 
 ## Qué está hecho
 
@@ -26,16 +26,20 @@
 - [x] processing/topic_detection.py — zero-shot classification BART (1 req/actor)
 - [x] processing/influence_scorer.py — PageRank + social influence score compuesto + get_tag_clusters + get_actors_by_tag
 - [x] processing/emerging_actors.py — detecta @handles no mapeados en seed_actors
-- [x] processing/synchrony_detector.py — similitud coseno en ventanas de 6hs, tabla synchrony_scores
-- [x] graph/build_graph.py — DiGraph NetworkX con layout ideológico (spring_layout seeded por espectro)
-- [x] graph/export_viz.py — Pyvis HTML con panel de detalle lateral, leyenda fija, título, controles, hover de aristas
-- [x] dashboard/app.py — Streamlit, 6 secciones, tabs Rankings, selector tamaño nodo, filtros sidebar
-- [x] run_pipeline.py — orquestador 10 etapas, try/except por etapa, progress callback
+- [x] processing/synchrony_detector.py — similitud coseno en ventanas de 6hs, 4 filtros de ruido, campo es_ruido_probable
+- [x] graph/build_graph.py — DiGraph NetworkX con layout ideológico 2D (X=espectro, Y=institucional)
+- [x] graph/export_viz.py — Pyvis HTML con panel de detalle lateral, leyenda fija (ejes X e Y), título, controles, hover de aristas
+- [x] dashboard/app.py — Streamlit, 7 secciones, estado del sistema (pipeline_runs), sincronización diferenciada
+- [x] run_pipeline.py — orquestador 11 etapas, try/except por etapa, progress callback, logging a pipeline_runs
+- [x] scrapers/official_docs_scraper.py — Casa Rosada, Min. Economía, Boletín Oficial → tabla official_docs
 - [x] tests/test_e2e.py — smoke tests end-to-end: grafo, exportación HTML, pipeline, dashboard import
-- [x] 69/69 tests pasando (sin red), 5 tests @network disponibles
+- [x] tests/test_official_docs.py — 14 tests para official_docs_scraper
+- [x] 83/83 tests pasando (sin red), 9 tests @network disponibles
 - [x] Soft tags: 20 tags (método Recfluence), todos los actores etiquetados
+- [x] ideology_labels.json v1.2: campo institucional (0.0–1.0) para los 65 actores — eje Y del grafo
 - [x] social_influence_scores tabla en Supabase con engagement + PageRank compuesto
-- [x] synchrony_scores tabla en Supabase
+- [x] synchrony_scores tabla en Supabase con campo es_ruido_probable
+- [x] pipeline_runs tabla en Supabase (requiere creación manual — ver DDL abajo)
 
 ## Estado actual — datos reales (2026-03-15)
 
@@ -46,11 +50,50 @@
 - Sincronización: 3 pares significativos — La Nación ↔ Perfil (ratio 120x), La Nación ↔ Ámbito (60x), Ámbito ↔ Perfil (40x)
 - data/graph_current.html generado y funcional
 
+## Tablas Supabase pendientes de crear
+
+Estas dos tablas no existen aún — crearlas en Supabase SQL Editor:
+
+```sql
+-- Tabla: pipeline_runs
+CREATE TABLE pipeline_runs (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  started_at TIMESTAMPTZ NOT NULL,
+  finished_at TIMESTAMPTZ,
+  estado TEXT DEFAULT 'running',
+  etapas_ok INTEGER,
+  etapas_total INTEGER,
+  etapas_detalle JSONB,
+  total_posts INTEGER,
+  actores_con_posts INTEGER,
+  twitter_tiene_datos BOOLEAN
+);
+
+-- Tabla: official_docs
+CREATE TABLE official_docs (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  fuente TEXT NOT NULL,
+  titulo TEXT,
+  url TEXT NOT NULL UNIQUE,
+  contenido TEXT,
+  publicado TIMESTAMPTZ,
+  categoria TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE official_docs ENABLE ROW LEVEL SECURITY;
+```
+
+También agregar campo a synchrony_scores si no existe:
+```sql
+ALTER TABLE synchrony_scores ADD COLUMN IF NOT EXISTS es_ruido_probable BOOLEAN DEFAULT FALSE;
+```
+
 ## Qué falta
 
 1. Cuentas twscrape para Twitter — sin esto el grafo solo tiene menciones de medios RSS
 2. TN, Página 12, El Destape: feeds RSS 404, sin alternativa por ahora
 3. scrapers/youtube_scraper.py (opcional, baja prioridad)
+4. Crear tablas Supabase: pipeline_runs, official_docs (DDL arriba)
 
 ## Bugs conocidos / limitaciones
 
@@ -58,6 +101,7 @@
 - Python 3.13.5 (CLAUDE.md especifica 3.11) — sin problemas hasta ahora
 - HuggingFace API migró de `api-inference.huggingface.co` → `router.huggingface.co` (actualizado en config.py)
 - Topic detection con free tier: 65 requests/actualización (1 por actor), posible lentitud
+- synchrony_detector FILTRO 4 (min 20 posts): con datos actuales (284 posts, 5 medios RSS) la mayoría de actores individuales quedan excluidos. El umbral baja con más datos de Twitter.
 
 ## Cómo correr el proyecto
 
@@ -118,3 +162,12 @@ python run_pipeline.py
   - dashboard/app.py: 6 secciones, tabs Rankings (PageRank + Influencia Social), selector tamaño nodo
   - Supabase: tablas social_influence_scores y synchrony_scores, columnas de engagement en posts
   - 65/65 tests pasando sin red (13 tests nuevos)
+
+- 2026-03-15: Mejoras críticas (MEJORAS 2-5)
+  - MEJORA 2: pipeline_runs en Supabase — logging de cada run (etapas, posts, Twitter), sección estado en dashboard
+  - MEJORA 3: synchrony_detector.py — 4 filtros de ruido (medio-medio, tasa_base_alta, mismo espectro, min 20 posts), campo es_ruido_probable, umbral dinámico 1.8/3.0/3.5×
+  - MEJORA 4: ideology_labels.json v1.2 — campo institucional (0.0–1.0) para 65 actores; grafo 2D (X=espectro, Y=anti-sistema/institucional); leyenda con descripción de ambos ejes
+  - MEJORA 5: scrapers/official_docs_scraper.py — Casa Rosada RSS, Min. Economía RSS, Boletín Oficial RSS; tabla official_docs; integrado en pipeline como etapa 1.5
+  - tests/test_official_docs.py: 14 tests (sin red)
+  - MEJORA 1 (pendiente usuario): configurar twscrape con cuentas reales de Twitter
+  - Tablas nuevas Supabase pendientes: pipeline_runs, official_docs (DDL en ESTADO.md)

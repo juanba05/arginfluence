@@ -8,19 +8,24 @@ Llamado por: dashboard/app.py (botón "Actualizar y Analizar")
 Nunca llamado automáticamente — solo trigger manual.
 
 Etapas:
-  1. RSS scraping
-  2. Twitter scraping (con fallback automático)
-  3. Detección de actores emergentes
-  4. Embeddings (HuggingFace API)
-  5. Análisis de sentimiento
-  6. Detección de temas
-  7. Cálculo de PageRank
-  7.5. Detección de sincronización temática
-  8. Construcción del grafo
-  9. Exportación a HTML
+  1.  RSS scraping
+  1.5 Documentos oficiales (Casa Rosada, Min. Economía, Boletín Oficial)
+  2.  Twitter scraping (con fallback automático)
+  3.  Detección de actores emergentes
+  4.  Embeddings (HuggingFace API)
+  5.  Análisis de sentimiento
+  6.  Detección de temas
+  7.  Cálculo de PageRank
+  7.5 Detección de sincronización temática
+  8.  Construcción del grafo
+  9.  Exportación a HTML
+
+Cada run se registra en la tabla Supabase 'pipeline_runs'.
 """
 
+import json
 import logging
+from datetime import datetime, timezone
 from typing import Callable
 
 import sys
@@ -44,6 +49,7 @@ ProgressCallback = Callable[[str, int, int], None]
 
 ETAPAS = [
     "RSS scraping",
+    "Documentos oficiales",
     "Twitter scraping",
     "Actores emergentes",
     "Embeddings",
@@ -95,6 +101,64 @@ def _leer_actor_ids_con_posts() -> list[str]:
         return []
 
 
+def _contar_posts_total() -> int:
+    """Cuenta el total de posts en Supabase."""
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return 0
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        resp = client.table("posts").select("id", count="exact").execute()
+        return resp.count or 0
+    except Exception:
+        return 0
+
+
+def _iniciar_run_supabase() -> int | None:
+    """Inserta un registro 'running' en pipeline_runs. Devuelve el id del run."""
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return None
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        resp = client.table("pipeline_runs").insert({
+            "started_at": datetime.now(timezone.utc).isoformat(),
+            "estado": "running",
+        }).execute()
+        return (resp.data or [{}])[0].get("id")
+    except Exception as e:
+        logger.warning(f"[pipeline] no se pudo registrar inicio en pipeline_runs: {e}")
+        return None
+
+
+def _finalizar_run_supabase(
+    run_id: int | None,
+    resultados: dict[str, bool],
+    total_posts: int,
+    actores_con_posts: int,
+    twitter_tiene_datos: bool,
+) -> None:
+    """Actualiza el registro del run con el resultado final."""
+    if not run_id or not SUPABASE_URL or not SUPABASE_KEY:
+        return
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        exitosas = sum(1 for ok in resultados.values() if ok)
+        client.table("pipeline_runs").update({
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "estado": "completado" if exitosas == len(resultados) else "parcial",
+            "etapas_ok": exitosas,
+            "etapas_total": len(resultados),
+            "etapas_detalle": json.dumps({k: v for k, v in resultados.items()}),
+            "total_posts": total_posts,
+            "actores_con_posts": actores_con_posts,
+            "twitter_tiene_datos": twitter_tiene_datos,
+        }).eq("id", run_id).execute()
+    except Exception as e:
+        logger.warning(f"[pipeline] no se pudo registrar fin en pipeline_runs: {e}")
+
+
 def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
     """
     Ejecuta el pipeline completo de ArgInfluence.
@@ -107,6 +171,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
     """
     total = len(ETAPAS)
     resultados: dict[str, bool] = {e: False for e in ETAPAS}
+    run_id = _iniciar_run_supabase()
 
     def _notificar(idx: int, nombre: str) -> None:
         logger.info(f"[pipeline] ── ETAPA {idx + 1}/{total}: {nombre} ──")
@@ -125,9 +190,20 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
     except Exception as e:
         logger.error(f"[pipeline] {etapa} falló: {e}")
 
+    # ── 1.5. Documentos oficiales ─────────────────────────────────────────────
+    etapa = "Documentos oficiales"
+    _notificar(1, etapa)
+    try:
+        from scrapers.official_docs_scraper import scrapear_y_guardar
+        guardados = scrapear_y_guardar()
+        logger.info(f"[pipeline] docs oficiales: {guardados} guardados")
+        resultados[etapa] = True
+    except Exception as e:
+        logger.error(f"[pipeline] {etapa} falló: {e}")
+
     # ── 2. Twitter scraping ───────────────────────────────────────────────────
     etapa = "Twitter scraping"
-    _notificar(1, etapa)
+    _notificar(2, etapa)
     try:
         from scrapers.twitter_scraper import scrapear_todos as tw_todos
         posts_tw = tw_todos()
@@ -139,7 +215,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 3. Actores emergentes ─────────────────────────────────────────────────
     etapa = "Actores emergentes"
-    _notificar(2, etapa)
+    _notificar(3, etapa)
     try:
         from processing.emerging_actors import get_emerging_actors
         emergentes = get_emerging_actors(min_mentions=3)
@@ -150,7 +226,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 4. Embeddings ─────────────────────────────────────────────────────────
     etapa = "Embeddings"
-    _notificar(3, etapa)
+    _notificar(4, etapa)
     try:
         from processing.embeddings import get_embeddings
         from supabase import create_client
@@ -172,7 +248,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 5. Análisis de sentimiento ────────────────────────────────────────────
     etapa = "Análisis de sentimiento"
-    _notificar(4, etapa)
+    _notificar(5, etapa)
     try:
         from processing.sentiment import get_actor_sentiment_summary
         actor_ids = _leer_actor_ids_con_posts()
@@ -185,7 +261,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 6. Detección de temas ─────────────────────────────────────────────────
     etapa = "Detección de temas"
-    _notificar(5, etapa)
+    _notificar(6, etapa)
     try:
         from processing.topic_detection import get_actor_topics
         actor_ids = _leer_actor_ids_con_posts()
@@ -198,7 +274,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 7. PageRank ───────────────────────────────────────────────────────────
     etapa = "PageRank"
-    _notificar(6, etapa)
+    _notificar(7, etapa)
     try:
         from processing.influence_scorer import calculate_pagerank
         scores = calculate_pagerank()
@@ -209,7 +285,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 7.5. Sincronización temática ──────────────────────────────────────────
     etapa = "Sincronización temática"
-    _notificar(7, etapa)
+    _notificar(8, etapa)
     try:
         from processing.synchrony_detector import detect_synchrony, guardar_en_supabase
         resultados_sync = detect_synchrony(time_window_hours=6, dias=90)
@@ -222,7 +298,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 8. Construcción del grafo ─────────────────────────────────────────────
     etapa = "Construcción del grafo"
-    _notificar(8, etapa)
+    _notificar(9, etapa)
     try:
         from graph.build_graph import build_influence_graph
         G = build_influence_graph()
@@ -236,7 +312,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
 
     # ── 9. Exportación HTML ───────────────────────────────────────────────────
     etapa = "Exportación HTML"
-    _notificar(9, etapa)
+    _notificar(10, etapa)
     try:
         from graph.export_viz import export_to_html
         if _grafo_actual is not None:
@@ -254,6 +330,12 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
     for etapa_nombre, ok in resultados.items():
         status = "✅" if ok else "❌"
         logger.info(f"[pipeline]   {status} {etapa_nombre}")
+
+    # Registrar resultado en Supabase
+    actores_ids = _leer_actor_ids_con_posts()
+    total_posts = _contar_posts_total()
+    twitter_tiene_datos = resultados.get("Twitter scraping", False)
+    _finalizar_run_supabase(run_id, resultados, total_posts, len(actores_ids), twitter_tiene_datos)
 
     return resultados
 

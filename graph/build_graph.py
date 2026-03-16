@@ -211,11 +211,13 @@ def build_influence_graph() -> nx.DiGraph:
             else:
                 G.add_edge(origen, destino, weight=1)
 
-    # Layout ideológico con posiciones semilla por espectro
+    # Layout ideológico con posiciones semilla:
+    #   X = espectro (ED→derecha, EI→izquierda)
+    #   Y = 1.0 - institucional (anti-sistema arriba, institucional abajo)
     seed_pos = {
         aid: (
             _ESPECTRO_X.get(G.nodes[aid]["espectro"], 0.5) + rng.uniform(-0.05, 0.05),
-            rng.uniform(0.2, 0.8),
+            1.0 - etiquetas.get(aid, {}).get("institucional", 0.5) + rng.uniform(-0.05, 0.05),
         )
         for aid in G.nodes()
     }

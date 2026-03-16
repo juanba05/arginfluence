@@ -256,8 +256,14 @@ body, html { margin: 0; padding: 0; overflow: hidden; }
   ARGINFLUENCE_LY
   <div style="border-top:1px solid #ddd;margin:5px 0"></div>
   <div style="font-size:11px;color:#555">
-    <b>POSICI&#211;N HORIZONTAL</b><br>
+    <b>EJE HORIZONTAL</b><br>
     &#9668; izquierda &#160;&#160; derecha &#9658;
+  </div>
+  <div style="border-top:1px solid #ddd;margin:5px 0"></div>
+  <div style="font-size:11px;color:#555">
+    <b>EJE VERTICAL</b><br>
+    &#9650; anti-sistema<br>
+    &#9660; institucional
   </div>
   <div style="border-top:1px solid #ddd;margin:5px 0"></div>
   <div style="font-size:11px;color:#555">
