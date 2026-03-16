@@ -51,13 +51,13 @@ def test_actores_rss_esperados():
     actores = cargar_actores_con_rss()
     ids = {a["id"] for a in actores}
 
+    # TN, Página 12 y El Destape removidos: no tienen feed RSS válido (404)
     esperados = {
         "medio_lanacion",
         "medio_clarin",
         "medio_infobae",
-        "medio_tn",
-        "medio_pagina12",
-        "medio_eldestape",
+        "medio_ambito",
+        "medio_perfil",
     }
     faltantes = esperados - ids
     assert not faltantes, f"Medios con RSS que no aparecen: {faltantes}"

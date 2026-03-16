@@ -30,6 +30,7 @@ def test_importar_supabase():
         pytest.fail(f"No se puede importar supabase: {e}")
 
 
+@pytest.mark.network
 def test_conexion_supabase():
     """Verifica conexión real a Supabase y que RLS está activo."""
     from supabase import create_client

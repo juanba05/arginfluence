@@ -314,7 +314,7 @@
       "nombre": "Infobae",
       "twitter": "@infobae",
       "categoria": "medio",
-      "rss": "https://www.infobae.com/feeds/rss/",
+      "rss": "https://www.infobae.com/arc/outboundfeeds/rss/",
       "activo": true
     },
     {
@@ -322,7 +322,6 @@
       "nombre": "Infobae Política",
       "twitter": "@infobae",
       "categoria": "medio",
-      "rss": "https://www.infobae.com/feeds/rss/politica/",
       "activo": true
     },
     {
@@ -338,7 +337,6 @@
       "nombre": "TN (Todo Noticias)",
       "twitter": "@todonoticias",
       "categoria": "medio",
-      "rss": "https://tn.com.ar/feed/",
       "activo": true
     },
     {
@@ -362,7 +360,6 @@
       "nombre": "Página 12",
       "twitter": "@pagina12",
       "categoria": "medio",
-      "rss": "https://www.pagina12.com.ar/rss/portada",
       "activo": true
     },
     {
@@ -370,7 +367,6 @@
       "nombre": "El Destape",
       "twitter": "@eldestapeweb",
       "categoria": "medio",
-      "rss": "https://www.eldestapeweb.com/rss.xml",
       "activo": true
     },
     {

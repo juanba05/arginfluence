@@ -10,7 +10,6 @@ Resultado por texto: {"tema": str, "score": float}
 
 import logging
 import time
-from collections import defaultdict
 
 import requests
 from supabase import create_client
@@ -103,12 +102,42 @@ def _classify_text(texto: str) -> dict:
     return {}
 
 
+MAX_RESUMEN_CHARS = 1800  # ~512 tokens en español; límite seguro para bart-large-mnli
+
+
+def _construir_resumen_actor(posts: list[dict]) -> str:
+    """
+    Concatena los títulos y resúmenes de los posts de un actor en un único texto.
+
+    Trunca al llegar a MAX_RESUMEN_CHARS para no superar el límite del modelo.
+    Estrategia: 1 request por actor en vez de 1 request por post.
+    """
+    fragmentos = []
+    total = 0
+    for post in posts:
+        fragmento = f"{post.get('titulo', '')}. {post.get('resumen', '')}".strip()
+        if not fragmento or fragmento == ".":
+            continue
+        if total + len(fragmento) > MAX_RESUMEN_CHARS:
+            # Agregar lo que cabe y parar
+            restante = MAX_RESUMEN_CHARS - total
+            if restante > 20:
+                fragmentos.append(fragmento[:restante])
+            break
+        fragmentos.append(fragmento)
+        total += len(fragmento)
+
+    return " ".join(fragmentos)
+
+
 def get_actor_topics(actor_id: str, top_n: int = 5) -> list[dict]:
     """
-    Detecta los principales temas de un actor a partir de sus posts en Supabase.
+    Detecta los principales temas de un actor usando UNA sola request a HuggingFace.
 
-    Clasifica los últimos posts del actor contra TOPIC_CANDIDATES, acumula
-    los scores y devuelve los top_n temas con su peso relativo normalizado.
+    Estrategia optimizada para el free tier:
+      - Concatena todos los posts del actor en un resumen de máx. 512 tokens
+      - Hace 1 clasificación zero-shot sobre ese resumen (antes: 1 por post)
+      - Costo: 65 requests por update completo (antes: hasta 3.250)
 
     Parámetros:
         actor_id: ID del actor en seed_actors.json
@@ -124,12 +153,11 @@ def get_actor_topics(actor_id: str, top_n: int = 5) -> list[dict]:
 
     try:
         client = create_client(SUPABASE_URL, SUPABASE_KEY)
-
         resp = (
             client.table("posts")
             .select("titulo, resumen")
             .eq("actor_id", actor_id)
-            .limit(50)   # límite conservador: cada texto es 1 request a HF
+            .limit(100)
             .execute()
         )
         posts = resp.data or []
@@ -141,45 +169,38 @@ def get_actor_topics(actor_id: str, top_n: int = 5) -> list[dict]:
         logger.info(f"[topic_detection] {actor_id}: sin posts en Supabase")
         return []
 
-    # Acumular scores por tema
-    scores_acumulados: dict[str, float] = defaultdict(float)
-    textos_procesados = 0
-
-    for post in posts:
-        texto = f"{post.get('titulo', '')} {post.get('resumen', '')}".strip()
-        if not texto:
-            continue
-
-        resultado = _classify_text(texto)
-        if not resultado:
-            continue
-
-        labels = resultado.get("labels", [])
-        scores = resultado.get("scores", [])
-
-        for label, score in zip(labels, scores):
-            scores_acumulados[label] += score
-
-        textos_procesados += 1
-
-    if not scores_acumulados:
+    # Una sola request: resumen concatenado de todos los posts
+    resumen = _construir_resumen_actor(posts)
+    if not resumen:
         return []
 
-    # Normalizar y ordenar
-    total_score = sum(scores_acumulados.values())
-    ranking = sorted(scores_acumulados.items(), key=lambda x: x[1], reverse=True)
+    resultado = _classify_text(resumen)
+    if not resultado:
+        logger.warning(f"[topic_detection] {actor_id}: clasificación fallida")
+        return []
+
+    # El router HF puede devolver dos formatos:
+    # - Nuevo: [{label, score}, ...]  (lista ordenada por score)
+    # - Viejo: {labels: [...], scores: [...]}
+    if isinstance(resultado, list):
+        labels = [item["label"] for item in resultado]
+        scores = [item["score"] for item in resultado]
+    else:
+        labels = resultado.get("labels", [])
+        scores = resultado.get("scores", [])
+    total_score = sum(scores) or 1.0
 
     top_temas = [
         {
-            "tema": tema,
+            "tema": label,
             "score": round(score, 4),
             "peso_relativo": round(score / total_score * 100, 1),
         }
-        for tema, score in ranking[:top_n]
+        for label, score in zip(labels[:top_n], scores[:top_n])
     ]
 
     logger.info(
-        f"[topic_detection] {actor_id}: {textos_procesados} posts analizados, "
+        f"[topic_detection] {actor_id}: {len(posts)} posts → 1 request, "
         f"top tema: '{top_temas[0]['tema']}' ({top_temas[0]['peso_relativo']}%)"
     )
     return top_temas

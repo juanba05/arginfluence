@@ -45,9 +45,9 @@ TWITTER_MAX_TWEETS = 200         # tweets máximos por actor por sesión
 # ── NLP — HuggingFace Inference API (modelos en la nube, no locales) ──────────
 HUGGINGFACE_API_KEY = os.getenv("HUGGINGFACE_API_KEY", "")
 
-HF_API_URL_EMBEDDINGS = "https://api-inference.huggingface.co/pipeline/feature-extraction/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-HF_API_URL_SENTIMENT  = "https://api-inference.huggingface.co/models/lxyuan/distilbert-base-multilingual-cased-sentiments-student"
-HF_API_URL_TOPICS     = "https://api-inference.huggingface.co/models/facebook/bart-large-mnli"
+HF_API_URL_EMBEDDINGS = "https://router.huggingface.co/hf-inference/models/intfloat/multilingual-e5-large"
+HF_API_URL_SENTIMENT  = "https://router.huggingface.co/hf-inference/models/lxyuan/distilbert-base-multilingual-cased-sentiments-student"
+HF_API_URL_TOPICS     = "https://router.huggingface.co/hf-inference/models/facebook/bart-large-mnli"
 
 HF_BATCH_SIZE    = 20   # máximo de textos por request al free tier
 HF_RETRY_DELAY   = 10   # segundos de espera ante error 503 (modelo cargando)

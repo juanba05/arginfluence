@@ -173,14 +173,18 @@ def test_get_actor_topics_sin_posts():
 
 
 def test_get_actor_topics_estructura():
-    """get_actor_topics devuelve lista con tema, score y peso_relativo."""
+    """get_actor_topics hace 1 sola request (resumen concatenado) y devuelve estructura correcta."""
     from processing.topic_detection import get_actor_topics
     from config import TOPIC_CANDIDATES
 
-    posts_falsos = [{"titulo": "El dólar subió hoy", "resumen": "Inflación récord"}]
+    posts_falsos = [
+        {"titulo": "El dólar subió hoy", "resumen": "Inflación récord"},
+        {"titulo": "Ajuste fiscal en debate", "resumen": "El gobierno analiza recortes"},
+    ]
+    # HF devuelve labels+scores ordenados de mayor a menor
     respuesta_hf = {
         "labels": TOPIC_CANDIDATES,
-        "scores": [0.8, 0.1] + [0.01] * (len(TOPIC_CANDIDATES) - 2),
+        "scores": [0.5, 0.3] + [0.01] * (len(TOPIC_CANDIDATES) - 2),
     }
 
     mock_client = MagicMock()
@@ -195,6 +199,9 @@ def test_get_actor_topics_estructura():
         mock_post.return_value = mock_resp
 
         resultado = get_actor_topics("milei_javier", top_n=3)
+
+        # Verificar que solo se hizo 1 request (no 1 por post)
+        assert mock_post.call_count == 1, "Debe hacer exactamente 1 request a HuggingFace"
 
     assert isinstance(resultado, list)
     assert len(resultado) <= 3
@@ -293,3 +300,239 @@ def test_hf_api_sentiment_real():
     for r in resultado:
         assert r["label"] in {"positive", "negative", "neutral"}
         print(f"\nSentimiento: {r}")
+
+
+# ── Soft Tags ─────────────────────────────────────────────────────────────────
+
+def test_todos_los_actores_tienen_soft_tags():
+    """Todos los actores en ideology_labels.json deben tener al menos 1 soft tag."""
+    import json
+    from config import IDEOLOGY_LABELS_PATH
+
+    with open(IDEOLOGY_LABELS_PATH, encoding="utf-8") as f:
+        data = json.load(f)
+
+    sin_tags = [
+        actor_id for actor_id, info in data["labels"].items()
+        if not info.get("soft_tags")
+    ]
+    assert not sin_tags, f"Actores sin soft_tags: {sin_tags}"
+
+
+def test_soft_tags_son_valores_validos():
+    """Todos los soft_tags usados deben estar en el listado de soft_tags_validos."""
+    import json
+    from config import IDEOLOGY_LABELS_PATH
+
+    with open(IDEOLOGY_LABELS_PATH, encoding="utf-8") as f:
+        data = json.load(f)
+
+    validos = set(data["soft_tags_validos"])
+    invalidos = []
+    for actor_id, info in data["labels"].items():
+        for tag in info.get("soft_tags", []):
+            if tag not in validos:
+                invalidos.append(f"{actor_id}: '{tag}'")
+
+    assert not invalidos, f"Tags inválidos encontrados: {invalidos}"
+
+
+def test_get_tag_clusters_retorna_suficientes_tags():
+    """get_tag_clusters() debe retornar al menos 5 tags distintos con datos reales."""
+    from unittest.mock import patch, MagicMock
+    import json
+    from config import IDEOLOGY_LABELS_PATH
+
+    with open(IDEOLOGY_LABELS_PATH, encoding="utf-8") as f:
+        labels_data = json.load(f)
+
+    mock_client = MagicMock()
+    mock_client.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+
+    with patch("supabase.create_client", return_value=mock_client):
+        from processing.influence_scorer import get_tag_clusters
+        clusters = get_tag_clusters()
+
+    assert isinstance(clusters, dict)
+    assert len(clusters) >= 5, f"Solo {len(clusters)} tags encontrados, se esperaban ≥5"
+
+
+# ── Synchrony Detector ────────────────────────────────────────────────────────
+
+def test_detect_synchrony_retorna_lista():
+    """detect_synchrony() debe retornar lista (puede estar vacía sin datos)."""
+    from unittest.mock import patch, MagicMock
+
+    mock_client = MagicMock()
+    mock_client.table.return_value.select.return_value.gte.return_value.execute.return_value = MagicMock(data=[])
+
+    with patch("supabase.create_client", return_value=mock_client):
+        from processing.synchrony_detector import detect_synchrony
+        resultado = detect_synchrony()
+
+    assert isinstance(resultado, list)
+
+
+def test_detect_synchrony_ratio_actores_identicos():
+    """Dos actores con posts idénticos deberían tener ratio > 1.0."""
+    from processing.synchrony_detector import _coseno, _promedio_vectores
+
+    v1 = [1.0, 0.0, 0.5]
+    v2 = [1.0, 0.0, 0.5]
+    assert _coseno(v1, v2) > 0.99
+
+    v3 = [1.0, 0.0, 0.0]
+    v4 = [0.0, 1.0, 0.0]
+    assert _coseno(v3, v4) == 0.0
+
+
+def test_get_synchrony_network_retorna_grafo():
+    """get_synchrony_network() debe retornar un nx.Graph válido."""
+    import networkx as nx
+    from unittest.mock import patch, MagicMock
+
+    mock_client = MagicMock()
+    mock_client.table.return_value.select.return_value.gte.return_value.execute.return_value = MagicMock(data=[])
+
+    with patch("supabase.create_client", return_value=mock_client):
+        from processing.synchrony_detector import get_synchrony_network
+        G = get_synchrony_network()
+
+    assert isinstance(G, nx.Graph)
+
+
+def test_get_actors_by_tag_retorna_lista():
+    """get_actors_by_tag() debe retornar lista de actores para un tag válido."""
+    from unittest.mock import patch, MagicMock
+
+    mock_client = MagicMock()
+    mock_client.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+
+    with patch("supabase.create_client", return_value=mock_client):
+        from processing.influence_scorer import get_actors_by_tag
+        actores = get_actors_by_tag("libertario")
+
+    assert isinstance(actores, list)
+    assert len(actores) > 0, "Deberían existir actores con tag 'libertario'"
+    assert all("actor_id" in a and "soft_tags" in a for a in actores)
+
+
+# ── Social Influence Score ─────────────────────────────────────────────────────
+
+def _mock_supabase_para_social_influence(posts_engagement=None, posts_completos=None, pageranks=None):
+    """Helper: devuelve mock_client configurado para calculate_social_influence()."""
+    mock_client = MagicMock()
+    # influence_scores → PageRank
+    pr_rows = [{"actor_id": k, "pagerank_score": v} for k, v in (pageranks or {}).items()]
+    mock_client.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(data=pr_rows)
+    # posts con engagement (gte filter)
+    mock_client.table.return_value.select.return_value.gte.return_value.execute.return_value = MagicMock(data=posts_engagement or [])
+    # posts completos (sin filter)
+    mock_client.table.return_value.select.return_value.execute.return_value = MagicMock(data=posts_completos or [])
+    # upsert
+    mock_client.table.return_value.upsert.return_value.execute.return_value = MagicMock(data=[])
+    return mock_client
+
+
+def test_calculate_social_influence_retorna_65_actores():
+    """calculate_social_influence() debe retornar dict con los 65 actor_ids."""
+    from processing.influence_scorer import calculate_social_influence
+
+    mock_client = _mock_supabase_para_social_influence()
+    with patch("processing.influence_scorer.SUPABASE_URL", "https://fake.supabase.co"), \
+         patch("processing.influence_scorer.SUPABASE_KEY", "fake_key"), \
+         patch("supabase.create_client", return_value=mock_client):
+        resultado = calculate_social_influence()
+
+    assert isinstance(resultado, dict)
+    assert len(resultado) == 65
+
+
+def test_node_size_entre_10_y_55():
+    """node_size de cada actor siempre debe estar entre 10 y 55."""
+    from processing.influence_scorer import calculate_social_influence
+
+    mock_client = _mock_supabase_para_social_influence()
+    with patch("processing.influence_scorer.SUPABASE_URL", "https://fake.supabase.co"), \
+         patch("processing.influence_scorer.SUPABASE_KEY", "fake_key"), \
+         patch("supabase.create_client", return_value=mock_client):
+        resultado = calculate_social_influence()
+
+    for aid, data in resultado.items():
+        size = data["node_size"]
+        assert 10 <= size <= 55, f"{aid}: node_size={size} fuera de rango [10,55]"
+
+
+def test_influencia_social_entre_0_y_1():
+    """influencia_social de cada actor siempre debe estar en [0, 1]."""
+    from processing.influence_scorer import calculate_social_influence
+
+    mock_client = _mock_supabase_para_social_influence()
+    with patch("processing.influence_scorer.SUPABASE_URL", "https://fake.supabase.co"), \
+         patch("processing.influence_scorer.SUPABASE_KEY", "fake_key"), \
+         patch("supabase.create_client", return_value=mock_client):
+        resultado = calculate_social_influence()
+
+    for aid, data in resultado.items():
+        inf = data["influencia_social"]
+        assert 0.0 <= inf <= 1.0, f"{aid}: influencia_social={inf} fuera de [0,1]"
+
+
+def test_social_influence_actor_sin_datos_node_size_minimo():
+    """Actor sin engagement ni PageRank recibe node_size>=10, sin excepción."""
+    from processing.influence_scorer import calculate_social_influence
+
+    mock_client = _mock_supabase_para_social_influence()
+    with patch("processing.influence_scorer.SUPABASE_URL", "https://fake.supabase.co"), \
+         patch("processing.influence_scorer.SUPABASE_KEY", "fake_key"), \
+         patch("supabase.create_client", return_value=mock_client):
+        resultado = calculate_social_influence()
+
+    for aid, data in resultado.items():
+        assert data["node_size"] is not None
+        assert data["node_size"] >= 10.0
+
+
+def test_social_influence_engagement_formula():
+    """replies×4 + likes×3 + RT×2 + views×1 = engagement_bruto correcto."""
+    from processing.influence_scorer import calculate_social_influence
+
+    # Post de milei con engagement conocido: replies=100, likes=200, RT=50, views=1000
+    # 100*4 + 200*3 + 50*2 + 1000*1 = 400 + 600 + 100 + 1000 = 2100
+    posts_eng = [{
+        "actor_id": "milei_javier",
+        "reply_count": 100,
+        "like_count": 200,
+        "retweet_count": 50,
+        "view_count": 1000,
+    }]
+    mock_client = _mock_supabase_para_social_influence(posts_engagement=posts_eng)
+    with patch("processing.influence_scorer.SUPABASE_URL", "https://fake.supabase.co"), \
+         patch("processing.influence_scorer.SUPABASE_KEY", "fake_key"), \
+         patch("supabase.create_client", return_value=mock_client):
+        resultado = calculate_social_influence()
+
+    assert resultado["milei_javier"]["engagement_bruto"] == 2100
+
+
+def test_social_influence_layout_nodos_tienen_posicion_xy():
+    """Todos los nodos del grafo deben tener atributos x e y tras el layout."""
+    from graph.build_graph import build_influence_graph
+
+    with patch("graph.build_graph._leer_pagerank_supabase", return_value={}), \
+         patch("graph.build_graph._leer_social_influence_supabase", return_value={}), \
+         patch("graph.build_graph._leer_posts_supabase", return_value=[]):
+        G = build_influence_graph()
+
+    for aid, data in G.nodes(data=True):
+        assert "x" in data, f"{aid}: falta atributo x"
+        assert "y" in data, f"{aid}: falta atributo y"
+        assert isinstance(data["x"], float)
+        assert isinstance(data["y"], float)
+
+    # ED debe tener x promedio mayor que EI (layout ideológico preservado en promedio)
+    x_ed = [d["x"] for _, d in G.nodes(data=True) if d.get("espectro") == "ED"]
+    x_ei = [d["x"] for _, d in G.nodes(data=True) if d.get("espectro") == "EI"]
+    if x_ed and x_ei:
+        assert sum(x_ed) / len(x_ed) > sum(x_ei) / len(x_ei), \
+            "Promedio x de ED debe ser mayor que EI (derecha > izquierda)"

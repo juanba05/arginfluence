@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-**Fase:** 2 — Pipeline de procesamiento completo
+**Fase:** 3 — Ciclo completo end-to-end funcionando
 **Fecha última actualización:** 2026-03-15
-**Estado general:** Scrapers RSS y Twitter funcionando. Pipeline NLP via HuggingFace API completo. 43/43 tests pasando.
+**Estado general:** Pipeline completo de 10 etapas operativo. Dashboard Streamlit listo. 65/65 tests pasando (sin red), 5 tests @network disponibles.
 
 ## Qué está hecho
 
@@ -23,35 +23,68 @@
 - [x] scrapers/twitter_scraper.py — twscrape + fallback RSS automático
 - [x] processing/embeddings.py — HuggingFace Inference API, batches, retries
 - [x] processing/sentiment.py — análisis sentimiento + resumen por actor
-- [x] processing/topic_detection.py — zero-shot classification BART
-- [x] processing/influence_scorer.py — PageRank NetworkX + guardado en Supabase
-- [x] Smoke tests: 43/43 pasando (sin red), 4 tests @network disponibles
+- [x] processing/topic_detection.py — zero-shot classification BART (1 req/actor)
+- [x] processing/influence_scorer.py — PageRank + social influence score compuesto + get_tag_clusters + get_actors_by_tag
+- [x] processing/emerging_actors.py — detecta @handles no mapeados en seed_actors
+- [x] processing/synchrony_detector.py — similitud coseno en ventanas de 6hs, tabla synchrony_scores
+- [x] graph/build_graph.py — DiGraph NetworkX con layout ideológico (spring_layout seeded por espectro)
+- [x] graph/export_viz.py — Pyvis HTML con física desactivada, posiciones fijas, node_size por influencia_social
+- [x] dashboard/app.py — Streamlit, 6 secciones, tabs Rankings, selector tamaño nodo, filtros sidebar
+- [x] run_pipeline.py — orquestador 10 etapas, try/except por etapa, progress callback
+- [x] tests/test_e2e.py — smoke tests end-to-end: grafo, exportación HTML, pipeline, dashboard import
+- [x] 65/65 tests pasando (sin red), 5 tests @network disponibles
+- [x] Soft tags: 20 tags (método Recfluence), todos los actores etiquetados
+- [x] social_influence_scores tabla en Supabase con engagement + PageRank compuesto
+- [x] synchrony_scores tabla en Supabase
 
-## Qué falta (próxima sesión)
+## Estado actual — datos reales (2026-03-15)
 
-1. scrapers/youtube_scraper.py
-2. processing/emerging_actors.py (detectar @handles nuevos no en seed_actors)
-3. graph/build_graph.py + graph/export_viz.py (Pyvis)
-4. dashboard/app.py (Streamlit — botón "Actualizar y Analizar")
-5. run_pipeline.py (orquestador completo)
-6. Completar HUGGINGFACE_API_KEY en .env para tests @network reales
-7. Limpiar lib/, __pycache__ y actualizar .gitignore (pendiente del diagnóstico)
+- 284 posts en Supabase (La Nación 104, Infobae 100, Perfil 50, Ámbito 20, Clarín 10)
+- Grafo: 65 nodos, 18 aristas (detección por apellido + @handle)
+- TOP influencia: Infobae Política (0.036), Milei (0.027), La Nación (0.020)
+- Soft tags: 20 tags distintos, 65 actores etiquetados (método Recfluence)
+- Sincronización: 3 pares significativos — La Nación ↔ Perfil (ratio 120x), La Nación ↔ Ámbito (60x), Ámbito ↔ Perfil (40x)
+- data/graph_current.html generado y funcional
 
-## Bugs conocidos
+## Qué falta
 
-- pyiceberg y scipy son dependencias indirectas de supabase/networkx — NO desinstalar
-- IPython es dependencia de Pyvis — NO desinstalar
+1. Cuentas twscrape para Twitter — sin esto el grafo solo tiene menciones de medios RSS
+2. TN, Página 12, El Destape: feeds RSS 404, sin alternativa por ahora
+3. scrapers/youtube_scraper.py (opcional, baja prioridad)
+
+## Bugs conocidos / limitaciones
+
+- pyiceberg, scipy, IPython son dependencias indirectas — NO desinstalar
 - Python 3.13.5 (CLAUDE.md especifica 3.11) — sin problemas hasta ahora
+- HuggingFace API migró de `api-inference.huggingface.co` → `router.huggingface.co` (actualizado en config.py)
+- Topic detection con free tier: 65 requests/actualización (1 por actor), posible lentitud
+
+## Cómo correr el proyecto
+
+```bash
+# Instalar dependencias
+pip install -r requirements.txt
+
+# Dashboard (modo principal)
+streamlit run dashboard/app.py
+
+# Tests (sin red)
+python -m pytest tests/ -m "not network" -q
+
+# Pipeline standalone
+python run_pipeline.py
+```
 
 ## Decisiones de arquitectura importantes
 
 - Scraping: botón manual únicamente, nunca automático
 - BD principal: Supabase (nube, gratis)
-- Cache local: SQLite solo para sesión activa
 - NLP: HuggingFace Inference API (sin modelos locales, sin GPU)
 - Twitter: twscrape con fallback automático a RSS
 - RAM target: < 2GB en procesamiento, < 300MB en reposo
 - PageRank: calculado con NetworkX sobre grafo de menciones reales
+- Topic detection: 1 request/actor (resumen concatenado, max 1800 chars) — no 1 request/post
+- Grafo HTML: Pyvis standalone, sobreescribe data/graph_current.html sin versioning
 
 ## Notas del desarrollador
 
@@ -60,3 +93,17 @@
   - spaCy/PyTorch/BERTopic desinstalados — reemplazados por HuggingFace API
   - venv reducido de 2.3GB a ~400MB
   - scipy y pyiceberg reinstalados (dependencias de networkx y supabase)
+- 2026-03-15: Ciclo completo end-to-end finalizado
+  - emerging_actors.py, build_graph.py, export_viz.py, dashboard/app.py, run_pipeline.py
+  - tests/test_e2e.py: 10 smoke tests, todos pasando
+  - HF API URL migrada a router.huggingface.co
+  - 52/52 tests totales pasando sin red
+- 2026-03-15: Soft tags (Recfluence) + Sincronización + Social Influence Score
+  - ideology_labels.json v1.1: 20 soft_tags para 65 actores
+  - processing/synchrony_detector.py: 3 pares significativos detectados (120x, 60x, 40x)
+  - processing/influence_scorer.py: calculate_social_influence() + get_tag_clusters() + get_actors_by_tag()
+  - graph/build_graph.py: layout ideológico con spring_layout seeded por espectro
+  - graph/export_viz.py: física desactivada, node_size por influencia_social, aristas 1–6px
+  - dashboard/app.py: 6 secciones, tabs Rankings (PageRank + Influencia Social), selector tamaño nodo
+  - Supabase: tablas social_influence_scores y synchrony_scores, columnas de engagement en posts
+  - 65/65 tests pasando sin red (13 tests nuevos)

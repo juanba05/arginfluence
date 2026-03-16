@@ -12,8 +12,9 @@ No usa NLP — solo análisis de grafos sobre datos ya recolectados.
 
 import json
 import logging
+import math
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import networkx as nx
 
@@ -64,14 +65,52 @@ def _handles_a_ids(actores: list[dict]) -> dict[str, str]:
     }
 
 
-def _extraer_menciones(texto: str, handle_map: dict[str, str]) -> list[str]:
+def _construir_mapa_nombres(actores: list[dict]) -> dict[str, str]:
     """
-    Extrae actor_ids mencionados en un texto via @handles.
+    Construye un mapa apellido/apodo → actor_id para detectar menciones
+    en texto libre. Excluye apellidos ambiguos (múltiples actores).
+    """
+    from collections import defaultdict
+    candidatos: dict[str, list[str]] = defaultdict(list)
+    particulas = {"de", "del", "la", "el", "los", "las", "y", "e"}
 
-    Busca patrones @handle en el texto y los mapea a actor_ids conocidos.
+    for actor in actores:
+        palabras = actor["nombre"].split()
+        for palabra in reversed(palabras):
+            if palabra.lower() not in particulas and len(palabra) > 3:
+                candidatos[palabra.lower()].append(actor["id"])
+                break
+        for apodo in re.findall(r"'([^']+)'", actor["nombre"]):
+            if len(apodo) > 2:
+                candidatos[apodo.lower()].append(actor["id"])
+
+    return {k: v[0] for k, v in candidatos.items() if len(v) == 1}
+
+
+def _extraer_menciones(
+    texto: str,
+    handle_map: dict[str, str],
+    nombre_map: dict[str, str] | None = None,
+) -> list[str]:
     """
-    handles = re.findall(r"@(\w+)", texto.lower())
-    return [handle_map[h] for h in handles if h in handle_map]
+    Extrae actor_ids mencionados en un texto via @handles y apellidos.
+
+    Combina detección por @handle (tweets) y por apellido/apodo
+    (artículos periodísticos que no usan @).
+    """
+    texto_lower = texto.lower()
+    encontrados: set[str] = set()
+
+    for handle in re.findall(r"@(\w+)", texto_lower):
+        if handle in handle_map:
+            encontrados.add(handle_map[handle])
+
+    if nombre_map:
+        for keyword, actor_id in nombre_map.items():
+            if re.search(r"\b" + re.escape(keyword) + r"\b", texto_lower):
+                encontrados.add(actor_id)
+
+    return list(encontrados)
 
 
 def _leer_posts_supabase(cluster: str | None = None) -> list[dict]:
@@ -135,6 +174,7 @@ def _construir_grafo(posts: list[dict], actores: list[dict]) -> nx.DiGraph:
                    espectro=etiquetas.get(aid, {}).get("espectro", "C"))
 
     handle_map = _handles_a_ids(actores)
+    nombre_map = _construir_mapa_nombres(actores)
 
     # Construir aristas a partir de menciones en posts
     for post in posts:
@@ -143,7 +183,7 @@ def _construir_grafo(posts: list[dict], actores: list[dict]) -> nx.DiGraph:
             continue
 
         texto = f"{post.get('titulo', '')} {post.get('resumen', '')}"
-        mencionados = _extraer_menciones(texto, handle_map)
+        mencionados = _extraer_menciones(texto, handle_map, nombre_map)
 
         for destino in mencionados:
             if destino == origen or destino not in G:
@@ -223,12 +263,17 @@ def _crear_tabla_influence_scores() -> None:
         PRIMARY KEY (actor_id, cluster)
     );
     ALTER TABLE influence_scores ENABLE ROW LEVEL SECURITY;
-    CREATE POLICY IF NOT EXISTS "anon_select_influence" ON influence_scores
-        FOR SELECT TO anon USING (true);
-    CREATE POLICY IF NOT EXISTS "anon_insert_influence" ON influence_scores
-        FOR INSERT TO anon WITH CHECK (true);
-    CREATE POLICY IF NOT EXISTS "anon_update_influence" ON influence_scores
-        FOR UPDATE TO anon USING (true);
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='influence_scores' AND policyname='anon_select_influence') THEN
+        CREATE POLICY anon_select_influence ON influence_scores FOR SELECT TO anon USING (true);
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='influence_scores' AND policyname='anon_insert_influence') THEN
+        CREATE POLICY anon_insert_influence ON influence_scores FOR INSERT TO anon WITH CHECK (true);
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='influence_scores' AND policyname='anon_update_influence') THEN
+        CREATE POLICY anon_update_influence ON influence_scores FOR UPDATE TO anon USING (true);
+      END IF;
+    END $$;
     """
     try:
         resp = req.post(
@@ -243,6 +288,189 @@ def _crear_tabla_influence_scores() -> None:
             logger.warning(f"[influence_scorer] respuesta al crear tabla: {resp.status_code}")
     except Exception as e:
         logger.error(f"[influence_scorer] error creando tabla: {e}")
+
+
+# ── Score de influencia social compuesto ─────────────────────────────────────
+
+def calculate_social_influence() -> dict[str, dict]:
+    """
+    Calcula el score de influencia social compuesto para los 65 actores.
+
+    Fórmula:
+      Para actores (politico/periodista/influencer):
+        engagement_bruto = replies*4 + likes*3 + retweets*2 + views*1
+        (suma de todos sus posts en los últimos 90 días)
+
+      Para medios (categoria == 'medio'):
+        engagement_bruto = COUNT(menciones recibidas en posts) * 1000
+        (cuántos de los 65 actores citan sus artículos)
+
+      Normalización:
+        engagement_norm = engagement_bruto / max(engagement_bruto)
+        pagerank_norm   = pagerank_score  / max(pagerank_score)
+
+      Score final:
+        influencia_social = engagement_norm*0.6 + pagerank_norm*0.4
+
+      Tamaño de nodo (escala logarítmica):
+        node_size = 10 + log10(influencia_social * 1000 + 1) * 15
+        → mínimo 10, máximo ~55
+
+    Guarda resultados en tabla social_influence_scores de Supabase.
+
+    Devuelve:
+        Dict {actor_id: {influencia_social, engagement_bruto, engagement_norm,
+              pagerank_norm, node_size, pagerank_score}}
+    """
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return {}
+
+    from supabase import create_client
+    client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+    actores = _cargar_actores()
+    actores_map = {a["id"]: a for a in actores}
+    etiquetas = _cargar_etiquetas()
+
+    # Leer PageRank guardado
+    pr_resp = client.table("influence_scores").select("actor_id, pagerank_score").eq("cluster", "global").execute()
+    pageranks = {r["actor_id"]: r["pagerank_score"] for r in (pr_resp.data or [])}
+
+    # Leer posts últimos 90 días con métricas de engagement
+    corte = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
+    posts_resp = client.table("posts").select(
+        "actor_id, reply_count, like_count, retweet_count, view_count"
+    ).gte("publicado", corte).execute()
+    posts = posts_resp.data or []
+
+    # Calcular engagement_bruto para actores (no medios)
+    engagement_actores: dict[str, int] = {a["id"]: 0 for a in actores}
+    for p in posts:
+        aid = p.get("actor_id", "")
+        if aid not in engagement_actores:
+            continue
+        actor = actores_map.get(aid, {})
+        if actor.get("categoria") != "medio":
+            engagement_actores[aid] += (
+                p.get("reply_count", 0) * 4
+                + p.get("like_count", 0) * 3
+                + p.get("retweet_count", 0) * 2
+                + p.get("view_count", 0) * 1
+            )
+
+    # Calcular engagement para medios: menciones recibidas * 1000
+    # Las menciones están en las aristas del grafo (actor A menciona a B)
+    menciones_a_medios: dict[str, int] = {a["id"]: 0 for a in actores if a.get("categoria") == "medio"}
+    for p in posts:
+        texto = f"{p.get('titulo', '')} {p.get('resumen', '')}".lower() if isinstance(p, dict) else ""
+
+    # Reconstruir conteo de menciones a medios desde posts completos
+    posts_completos_resp = client.table("posts").select("actor_id, titulo, resumen").execute()
+    posts_completos = posts_completos_resp.data or []
+    handle_map = _handles_a_ids(actores)
+    nombre_map = _construir_mapa_nombres(actores)
+
+    for post in posts_completos:
+        texto = f"{post.get('titulo', '')} {post.get('resumen', '')}".lower()
+        origen = post.get("actor_id", "")
+        for handle in re.findall(r"@(\w+)", texto):
+            dest = handle_map.get(handle)
+            if dest and dest in menciones_a_medios and dest != origen:
+                menciones_a_medios[dest] += 1
+        for keyword, dest in nombre_map.items():
+            if dest in menciones_a_medios and dest != origen:
+                if re.search(r"\b" + re.escape(keyword) + r"\b", texto):
+                    menciones_a_medios[dest] += 1
+
+    for medio_id, menciones in menciones_a_medios.items():
+        engagement_actores[medio_id] = menciones * 1000
+
+    # Normalizar engagement y pagerank
+    max_eng = max(engagement_actores.values(), default=1) or 1
+    max_pr = max(pageranks.values(), default=1) or 1
+
+    resultados: dict[str, dict] = {}
+    ahora = datetime.now(timezone.utc).isoformat()
+
+    for actor in actores:
+        aid = actor["id"]
+        eng_bruto = engagement_actores.get(aid, 0)
+        pr_score = pageranks.get(aid, 0.0)
+
+        eng_norm = eng_bruto / max_eng
+        pr_norm = pr_score / max_pr
+        influencia = eng_norm * 0.6 + pr_norm * 0.4
+        node_size = 10 + math.log10(influencia * 1000 + 1) * 15
+
+        resultados[aid] = {
+            "influencia_social": round(influencia, 6),
+            "engagement_bruto": eng_bruto,
+            "engagement_norm": round(eng_norm, 6),
+            "pagerank_norm": round(pr_norm, 6),
+            "pagerank_score": pr_score,
+            "node_size": round(node_size, 2),
+        }
+
+    # Guardar en Supabase
+    try:
+        rows = [
+            {
+                "actor_id": aid,
+                "influencia_social": v["influencia_social"],
+                "engagement_bruto": v["engagement_bruto"],
+                "engagement_norm": v["engagement_norm"],
+                "pagerank_norm": v["pagerank_norm"],
+                "node_size": v["node_size"],
+                "calculado_en": ahora,
+            }
+            for aid, v in resultados.items()
+        ]
+        client.table("social_influence_scores").upsert(rows, on_conflict="actor_id").execute()
+        logger.info(f"[influence_scorer] social_influence calculado para {len(rows)} actores")
+    except Exception as e:
+        logger.error(f"[influence_scorer] error guardando social_influence: {e}")
+
+    return resultados
+
+
+def get_social_influence_ranking(top_n: int = 10, cluster: str | None = None) -> list[dict]:
+    """
+    Retorna el top N de actores por influencia_social compuesta.
+
+    Parámetros:
+        top_n:   cuántos actores incluir (default: 10)
+        cluster: filtrar por espectro ideológico antes de rankear
+
+    Cada item devuelve:
+        actor_id, nombre, espectro, categoria, influencia_social,
+        engagement_bruto, pagerank_score, node_size
+    """
+    scores = calculate_social_influence()
+    if not scores:
+        return []
+
+    actores = {a["id"]: a for a in _cargar_actores()}
+    etiquetas = _cargar_etiquetas()
+
+    items = [
+        {
+            "actor_id": aid,
+            "nombre": actores.get(aid, {}).get("nombre", aid),
+            "espectro": etiquetas.get(aid, {}).get("espectro", "?"),
+            "categoria": actores.get(aid, {}).get("categoria", "?"),
+            "influencia_social": v["influencia_social"],
+            "engagement_bruto": v["engagement_bruto"],
+            "pagerank_score": v["pagerank_score"],
+            "node_size": v["node_size"],
+        }
+        for aid, v in scores.items()
+    ]
+
+    if cluster:
+        items = [i for i in items if i["espectro"] == cluster]
+
+    items.sort(key=lambda x: x["influencia_social"], reverse=True)
+    return items[:top_n]
 
 
 # ── Funciones públicas ────────────────────────────────────────────────────────
@@ -286,6 +514,88 @@ def calculate_pagerank(cluster: str | None = None) -> dict[str, float]:
 
     _guardar_en_supabase(scores, cluster)
     return scores
+
+
+def get_actors_by_tag(tag: str) -> list[dict]:
+    """
+    Retorna todos los actores que tienen el soft_tag dado, con su espectro y PageRank.
+
+    Devuelve lista de dicts: {actor_id, nombre, espectro, soft_tags, pagerank_score}
+    ordenada por pagerank_score descendente.
+    """
+    etiquetas = _cargar_etiquetas()
+    actores = {a["id"]: a for a in _cargar_actores()}
+
+    # Leer scores actuales de Supabase
+    scores: dict[str, float] = {}
+    if SUPABASE_URL and SUPABASE_KEY:
+        try:
+            from supabase import create_client
+            client = create_client(SUPABASE_URL, SUPABASE_KEY)
+            resp = client.table("influence_scores").select("actor_id, pagerank_score").eq("cluster", "global").execute()
+            scores = {r["actor_id"]: r["pagerank_score"] for r in (resp.data or [])}
+        except Exception as e:
+            logger.warning(f"[influence_scorer] no se pudieron leer scores: {e}")
+
+    resultado = []
+    for actor_id, info in etiquetas.items():
+        if tag in info.get("soft_tags", []):
+            actor = actores.get(actor_id, {})
+            resultado.append({
+                "actor_id": actor_id,
+                "nombre": actor.get("nombre", actor_id),
+                "espectro": info.get("espectro", "?"),
+                "soft_tags": info.get("soft_tags", []),
+                "pagerank_score": scores.get(actor_id, 0.0),
+            })
+
+    return sorted(resultado, key=lambda x: x["pagerank_score"], reverse=True)
+
+
+def get_tag_clusters() -> dict:
+    """
+    Para cada soft_tag retorna: cuántos actores lo tienen, qué espectros están
+    representados, y el actor más influyente (mayor PageRank).
+
+    Replica la vista 'Channel Landscape' de Recfluence adaptada a Argentina.
+
+    Devuelve dict: {tag: {count, espectros, top_actor}}
+    """
+    etiquetas = _cargar_etiquetas()
+    actores = {a["id"]: a for a in _cargar_actores()}
+
+    scores: dict[str, float] = {}
+    if SUPABASE_URL and SUPABASE_KEY:
+        try:
+            from supabase import create_client
+            client = create_client(SUPABASE_URL, SUPABASE_KEY)
+            resp = client.table("influence_scores").select("actor_id, pagerank_score").eq("cluster", "global").execute()
+            scores = {r["actor_id"]: r["pagerank_score"] for r in (resp.data or [])}
+        except Exception as e:
+            logger.warning(f"[influence_scorer] no se pudieron leer scores: {e}")
+
+    from collections import defaultdict
+    clusters: dict[str, dict] = defaultdict(lambda: {"count": 0, "espectros": set(), "actores": []})
+
+    for actor_id, info in etiquetas.items():
+        actor = actores.get(actor_id, {})
+        score = scores.get(actor_id, 0.0)
+        for tag in info.get("soft_tags", []):
+            clusters[tag]["count"] += 1
+            clusters[tag]["espectros"].add(info.get("espectro", "?"))
+            clusters[tag]["actores"].append({"actor_id": actor_id, "nombre": actor.get("nombre", actor_id), "score": score})
+
+    resultado = {}
+    for tag, data in sorted(clusters.items()):
+        top = max(data["actores"], key=lambda x: x["score"], default=None)
+        resultado[tag] = {
+            "count": data["count"],
+            "espectros": sorted(data["espectros"]),
+            "top_actor": top["nombre"] if top else None,
+            "top_score": round(top["score"], 6) if top else 0.0,
+        }
+
+    return resultado
 
 
 def get_influence_ranking(top_n: int = 10, cluster: str | None = None) -> list[dict]:

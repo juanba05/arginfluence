@@ -1,0 +1,322 @@
+"""
+synchrony_detector.py — Detección de sincronización temática entre actores.
+
+Basado en: "Unveiling political influence through social media: network and causal
+dynamics in the 2022 French presidential election" (Frontiers in Political Science, 2025).
+
+Algoritmo:
+  Para cada par de actores (A, B):
+    1. Tomar sus posts de los últimos 90 días
+    2. Dividir el tiempo en ventanas de N horas
+    3. Para cada ventana: calcular similitud semántica entre posts de A y B
+       (coseno entre embeddings promedio de cada grupo)
+    4. Contar ventanas donde similitud > umbral
+    5. Calcular línea base: ventanas esperadas por azar (proporción de ventanas con posts * total)
+    6. Ratio real/esperado > 2.0 → sincronización significativa
+
+Advertencia: sincronización temática NO implica coordinación intencional.
+Es una señal para investigar, no una conclusión.
+"""
+
+import logging
+import math
+import re
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from itertools import combinations
+
+import networkx as nx
+
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from config import (
+    SEED_ACTORS_PATH,
+    SUPABASE_URL,
+    SUPABASE_KEY,
+    LOG_FORMAT,
+    LOG_DATE_FORMAT,
+    LOG_LEVEL,
+)
+
+logging.basicConfig(format=LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
+logger = logging.getLogger("synchrony_detector")
+logger.setLevel(getattr(logging, LOG_LEVEL, logging.INFO))
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _coseno(v1: list[float], v2: list[float]) -> float:
+    """Similitud coseno entre dos vectores. Devuelve 0.0 si alguno es nulo."""
+    if not v1 or not v2:
+        return 0.0
+    dot = sum(a * b for a, b in zip(v1, v2))
+    norm1 = math.sqrt(sum(a * a for a in v1))
+    norm2 = math.sqrt(sum(b * b for b in v2))
+    if norm1 == 0.0 or norm2 == 0.0:
+        return 0.0
+    return dot / (norm1 * norm2)
+
+
+def _promedio_vectores(vectores: list[list[float]]) -> list[float]:
+    """Calcula el vector promedio de una lista. Devuelve [] si la lista está vacía."""
+    if not vectores:
+        return []
+    n = len(vectores)
+    dim = len(vectores[0])
+    return [sum(v[i] for v in vectores) / n for i in range(dim)]
+
+
+def _parsear_fecha(fecha_str: str | None) -> datetime | None:
+    """Parsea una fecha ISO 8601 a datetime UTC. Devuelve None si falla."""
+    if not fecha_str:
+        return None
+    try:
+        dt = datetime.fromisoformat(fecha_str.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except (ValueError, AttributeError):
+        return None
+
+
+def _leer_posts_con_embeddings(dias: int = 90) -> list[dict]:
+    """
+    Lee posts de Supabase con embeddings, filtrando los últimos N días.
+    Solo devuelve posts que tengan embedding almacenado (campo 'embedding').
+    Si no hay embeddings en BD, genera embeddings on-demand para los posts disponibles.
+    """
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return []
+
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        corte = (datetime.now(timezone.utc) - timedelta(days=dias)).isoformat()
+
+        resp = client.table("posts").select(
+            "id, actor_id, titulo, resumen, publicado"
+        ).gte("publicado", corte).execute()
+        posts = resp.data or []
+    except Exception as e:
+        logger.error(f"[synchrony] error leyendo posts: {e}")
+        return []
+
+    if not posts:
+        logger.info("[synchrony] sin posts en el período analizado")
+        return []
+
+    # Generar embeddings on-demand (los posts no los almacenan en BD aún)
+    logger.info(f"[synchrony] generando embeddings para {len(posts)} posts...")
+    try:
+        from processing.embeddings import get_embeddings
+        textos = [
+            f"{p.get('titulo', '')} {p.get('resumen', '')}".strip()
+            for p in posts
+        ]
+        embeddings = get_embeddings(textos)
+        for post, emb in zip(posts, embeddings):
+            post["embedding"] = emb
+    except Exception as e:
+        logger.error(f"[synchrony] error generando embeddings: {e}")
+        return []
+
+    return [p for p in posts if p.get("embedding")]
+
+
+def _agrupar_por_ventana(
+    posts: list[dict],
+    window_hours: int,
+) -> dict[tuple[str, int], list[list[float]]]:
+    """
+    Agrupa embeddings por (actor_id, numero_de_ventana).
+
+    Devuelve dict: {(actor_id, ventana): [embedding1, embedding2, ...]}
+    """
+    grupos: dict[tuple[str, int], list[list[float]]] = defaultdict(list)
+
+    for post in posts:
+        fecha = _parsear_fecha(post.get("publicado"))
+        if not fecha:
+            continue
+        # Número de ventana: horas desde epoch / window_hours
+        ventana = int(fecha.timestamp() / 3600 / window_hours)
+        grupos[(post["actor_id"], ventana)].append(post["embedding"])
+
+    return grupos
+
+
+# ── Funciones públicas ────────────────────────────────────────────────────────
+
+def detect_synchrony(
+    min_posts_per_window: int = 2,
+    similarity_threshold: float = 0.65,
+    time_window_hours: int = 6,
+    dias: int = 90,
+) -> list[dict]:
+    """
+    Detecta pares de actores con sincronización temática significativa.
+
+    Para cada par (A, B) calcula:
+      - ventanas_sincronizadas: ventanas donde ambos publicaron y similitud > umbral
+      - ventanas_esperadas: línea base estadística (azar)
+      - ratio: real / esperado — ratio > 2.0 es significativo
+
+    Parámetros:
+        min_posts_per_window: mínimo de posts para que una ventana cuente
+        similarity_threshold: similitud coseno mínima para considerar sincronización
+        time_window_hours:    tamaño de la ventana temporal en horas
+        dias:                 cuántos días hacia atrás analizar
+
+    Devuelve:
+        Lista de dicts ordenada por ratio descendente. Lista vacía si no hay datos.
+
+    ADVERTENCIA: sincronización != coordinación. Es una señal, no una conclusión.
+    """
+    posts = _leer_posts_con_embeddings(dias=dias)
+    if not posts:
+        logger.info("[synchrony] sin posts con embeddings para analizar")
+        return []
+
+    grupos = _agrupar_por_ventana(posts, time_window_hours)
+
+    # Actores con posts en el período
+    actores_con_posts = list({actor_id for actor_id, _ in grupos.keys()})
+    if len(actores_con_posts) < 2:
+        logger.info("[synchrony] menos de 2 actores con posts — sin pares para analizar")
+        return []
+
+    # Ventanas en que cada actor tiene posts suficientes
+    ventanas_por_actor: dict[str, set[int]] = defaultdict(set)
+    embeddings_por_ventana: dict[tuple[str, int], list[float]] = {}
+
+    for (actor_id, ventana), embeddings in grupos.items():
+        if len(embeddings) >= min_posts_per_window:
+            ventanas_por_actor[actor_id].add(ventana)
+            embeddings_por_ventana[(actor_id, ventana)] = _promedio_vectores(embeddings)
+
+    total_ventanas = (dias * 24) // time_window_hours
+
+    resultados = []
+    pares = list(combinations(actores_con_posts, 2))
+    logger.info(f"[synchrony] analizando {len(pares)} pares de actores...")
+
+    for actor_a, actor_b in pares:
+        ventanas_a = ventanas_por_actor[actor_a]
+        ventanas_b = ventanas_por_actor[actor_b]
+        ventanas_comunes = ventanas_a & ventanas_b
+
+        if not ventanas_comunes:
+            continue
+
+        # Similitud en ventanas comunes
+        sincronizadas = 0
+        for v in ventanas_comunes:
+            emb_a = embeddings_por_ventana.get((actor_a, v), [])
+            emb_b = embeddings_por_ventana.get((actor_b, v), [])
+            if emb_a and emb_b and _coseno(emb_a, emb_b) >= similarity_threshold:
+                sincronizadas += 1
+
+        # Línea base: prob(A publica en ventana) * prob(B publica en ventana) * total_ventanas
+        p_a = len(ventanas_a) / max(total_ventanas, 1)
+        p_b = len(ventanas_b) / max(total_ventanas, 1)
+        esperadas = p_a * p_b * total_ventanas
+
+        if esperadas == 0:
+            continue
+
+        ratio = sincronizadas / esperadas
+        es_significativo = ratio >= 2.0 and sincronizadas >= 2
+
+        resultados.append({
+            "actor_a": actor_a,
+            "actor_b": actor_b,
+            "sync_score": round(_coseno(
+                _promedio_vectores([embeddings_por_ventana.get((actor_a, v), []) for v in ventanas_comunes if embeddings_por_ventana.get((actor_a, v))]),
+                _promedio_vectores([embeddings_por_ventana.get((actor_b, v), []) for v in ventanas_comunes if embeddings_por_ventana.get((actor_b, v))]),
+            ), 4),
+            "ventanas_sincronizadas": sincronizadas,
+            "ventanas_esperadas": round(esperadas, 2),
+            "ratio": round(ratio, 3),
+            "es_significativo": es_significativo,
+        })
+
+    resultados.sort(key=lambda x: x["ratio"], reverse=True)
+    significativos = sum(1 for r in resultados if r["es_significativo"])
+    logger.info(
+        f"[synchrony] {len(resultados)} pares analizados, "
+        f"{significativos} con sincronización significativa (ratio ≥ 2.0)"
+    )
+    return resultados
+
+
+def get_synchrony_network(
+    min_posts_per_window: int = 2,
+    similarity_threshold: float = 0.65,
+    time_window_hours: int = 6,
+) -> nx.Graph:
+    """
+    Construye un grafo NO dirigido donde los nodos son actores y las aristas
+    representan pares con sincronización significativa (ratio ≥ 2.0).
+
+    El grosor de la arista (weight) es proporcional al ratio de sincronización.
+
+    Devuelve:
+        nx.Graph — puede estar vacío si no hay pares significativos.
+    """
+    resultados = detect_synchrony(
+        min_posts_per_window=min_posts_per_window,
+        similarity_threshold=similarity_threshold,
+        time_window_hours=time_window_hours,
+    )
+
+    G = nx.Graph()
+    for r in resultados:
+        if r["es_significativo"]:
+            G.add_edge(
+                r["actor_a"],
+                r["actor_b"],
+                weight=r["ratio"],
+                sync_score=r["sync_score"],
+                ventanas=r["ventanas_sincronizadas"],
+            )
+
+    logger.info(f"[synchrony] red de sincronización: {G.number_of_nodes()} nodos, {G.number_of_edges()} aristas")
+    return G
+
+
+def guardar_en_supabase(resultados: list[dict]) -> None:
+    """
+    Guarda los resultados en la tabla synchrony_scores.
+    Solo guarda pares significativos para mantener la tabla manejable.
+    """
+    if not resultados or not SUPABASE_URL or not SUPABASE_KEY:
+        return
+
+    significativos = [r for r in resultados if r["es_significativo"]]
+    if not significativos:
+        logger.info("[synchrony] sin pares significativos para guardar")
+        return
+
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        ahora = datetime.now(timezone.utc).isoformat()
+        rows = [
+            {
+                "actor_a": r["actor_a"],
+                "actor_b": r["actor_b"],
+                "sync_score": r["sync_score"],
+                "ratio": r["ratio"],
+                "ventanas_sincronizadas": r["ventanas_sincronizadas"],
+                "timestamp_calculado": ahora,
+            }
+            for r in significativos
+        ]
+        client.table("synchrony_scores").upsert(
+            rows, on_conflict="actor_a,actor_b"
+        ).execute()
+        logger.info(f"[synchrony] {len(rows)} pares guardados en Supabase")
+    except Exception as e:
+        logger.warning(f"[synchrony] error guardando en Supabase: {e}")
