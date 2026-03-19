@@ -53,3 +53,16 @@ exports/
 
 # Archivos de librerías generados por Pyvis (se regeneran automáticamente)
 lib/
+
+# Código fuente — no público
+*.py
+tests/
+scrapers/
+processing/
+graph/
+dashboard/
+pytest.ini
+supabase_schema.sql
+ESTADO.md
+SEGURIDAD.md
+.claude/
