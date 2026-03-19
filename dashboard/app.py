@@ -7,8 +7,11 @@ Interfaz principal del proyecto. El scraping y procesamiento se activan
 Secciones:
   1. Botón de actualización + progreso
   2. Grafo interactivo con filtros
-  3. Rankings de influencia y temas
-  4. Actores emergentes (para decisión manual del usuario)
+  3. Rankings de influencia y temas (incl. Temas del momento on-demand)
+  4. Clusters por tipo de contenido
+  5. Coordinación y sincronización temática
+  6. Documentos oficiales
+  7. Actores emergentes (para decisión manual del usuario)
 """
 
 import json
@@ -78,20 +81,20 @@ def _guardar_timestamp() -> None:
 
 
 def _cargar_ranking_supabase(top_n: int = 10, cluster: str | None = None) -> list[dict]:
-    """Lee el ranking de influencia desde Supabase."""
+    """Lee el ranking de PageRank desde Supabase (solo lectura, sin recalcular)."""
     try:
-        from processing.influence_scorer import get_influence_ranking
-        return get_influence_ranking(top_n=top_n, cluster=cluster or None)
+        from processing.influence_scorer import get_influence_ranking_from_db
+        return get_influence_ranking_from_db(top_n=top_n, cluster=cluster or None)
     except Exception as e:
         logger.error(f"[dashboard] error cargando ranking: {e}")
         return []
 
 
 def _cargar_ranking_social(top_n: int = 10, cluster: str | None = None) -> list[dict]:
-    """Lee el ranking de influencia social compuesta desde Supabase."""
+    """Lee el ranking de influencia social desde Supabase (solo lectura, sin recalcular)."""
     try:
-        from processing.influence_scorer import get_social_influence_ranking
-        return get_social_influence_ranking(top_n=top_n, cluster=cluster or None)
+        from processing.influence_scorer import get_social_influence_ranking_from_db
+        return get_social_influence_ranking_from_db(top_n=top_n, cluster=cluster or None)
     except Exception as e:
         logger.error(f"[dashboard] error cargando ranking social: {e}")
         return []
@@ -428,7 +431,43 @@ def _seccion_rankings():
             st.info("Sin datos de influencia social. Corré el pipeline primero.")
 
     with tab_temas:
-        st.info("Se calculan al correr el pipeline completo.")
+        st.caption(
+            "Temas detectados por actor usando BART zero-shot (HuggingFace API). "
+            "1 request por actor — seleccioná un actor para analizar."
+        )
+
+        actores_lista = _cargar_actores()
+        actores_con_rss_o_tw = [
+            a for a in actores_lista
+            if a.get("rss") or a.get("twitter")
+        ]
+        opciones = {a["nombre"]: a["id"] for a in sorted(actores_con_rss_o_tw, key=lambda x: x["nombre"])}
+
+        actor_sel_nombre = st.selectbox(
+            "Seleccioná un actor",
+            options=list(opciones.keys()),
+            key="actor_temas",
+        )
+        actor_sel_id = opciones[actor_sel_nombre]
+
+        if st.button("🔍 Analizar temas", key="btn_temas"):
+            with st.spinner(f"Analizando temas de {actor_sel_nombre}..."):
+                try:
+                    from processing.topic_detection import get_actor_topics
+                    temas = get_actor_topics(actor_sel_id, top_n=5)
+                except Exception as e:
+                    temas = []
+                    st.error(f"Error: {e}")
+
+            if temas:
+                st.subheader(f"Temas de {actor_sel_nombre}")
+                for t in temas:
+                    st.progress(
+                        t["score"],
+                        text=f"**{t['tema']}** — {t['peso_relativo']}%",
+                    )
+            else:
+                st.info(f"Sin posts disponibles para {actor_sel_nombre}. Corré el pipeline primero.")
 
 
 # ── Sección 4: Clusters por tipo de contenido (método Recfluence) ─────────────
@@ -542,7 +581,70 @@ def _seccion_sincronizacion():
     st.caption("Ratio = veces que publican sobre el mismo tema respecto a lo esperado por azar.")
 
 
-# ── Sección 6: Actores emergentes ─────────────────────────────────────────────
+# ── Sección 6: Documentos oficiales ──────────────────────────────────────────
+
+def _seccion_docs_oficiales():
+    st.header("📄 Documentos Oficiales")
+    st.caption(
+        "Fuentes: Casa Rosada RSS, Ministerio de Economía RSS, Boletín Oficial. "
+        "Se actualizan al correr el pipeline."
+    )
+
+    try:
+        from supabase import create_client
+        from config import SUPABASE_URL, SUPABASE_KEY
+        if not SUPABASE_URL or not SUPABASE_KEY:
+            st.info("Supabase no configurado.")
+            return
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        resp = (
+            client.table("official_docs")
+            .select("fuente, titulo, url, publicado, categoria")
+            .order("publicado", desc=True)
+            .limit(50)
+            .execute()
+        )
+        docs = resp.data or []
+    except Exception as e:
+        if "does not exist" in str(e).lower() or "relation" in str(e).lower():
+            st.warning(
+                "⚠️ Tabla `official_docs` no creada aún. "
+                "Ejecutá el DDL en el SQL Editor de Supabase (ver ESTADO.md)."
+            )
+        else:
+            st.error(f"Error cargando documentos: {e}")
+        return
+
+    if not docs:
+        st.info("Sin documentos oficiales aún. Corré el pipeline para scrapearlos.")
+        return
+
+    # Filtro por fuente
+    fuentes = sorted({d["fuente"] for d in docs})
+    fuente_sel = st.multiselect(
+        "Filtrar por fuente",
+        options=fuentes,
+        default=fuentes,
+        key="fuente_docs",
+    )
+    docs_filtrados = [d for d in docs if d["fuente"] in fuente_sel]
+
+    filas = []
+    for d in docs_filtrados:
+        pub = (d.get("publicado") or "")[:10]
+        filas.append({
+            "Fecha": pub,
+            "Fuente": d["fuente"],
+            "Categoría": d.get("categoria") or "—",
+            "Título": d.get("titulo") or "—",
+            "URL": d.get("url") or "",
+        })
+
+    st.dataframe(filas, use_container_width=True, hide_index=True)
+    st.caption(f"{len(docs_filtrados)} documentos mostrados.")
+
+
+# ── Sección 7: Actores emergentes ─────────────────────────────────────────────
 
 def _seccion_emergentes():
     st.header("🔍 Actores no mapeados — posibles incorporaciones")
@@ -585,6 +687,8 @@ def main():
     _seccion_clusters()
     st.divider()
     _seccion_sincronizacion()
+    st.divider()
+    _seccion_docs_oficiales()
     st.divider()
     _seccion_emergentes()
 

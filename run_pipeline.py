@@ -25,7 +25,9 @@ Cada run se registra en la tabla Supabase 'pipeline_runs'.
 
 import json
 import logging
+import traceback
 from datetime import datetime, timezone
+from time import monotonic
 from typing import Callable
 
 import sys
@@ -171,6 +173,7 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
     """
     total = len(ETAPAS)
     resultados: dict[str, bool] = {e: False for e in ETAPAS}
+    duraciones: dict[str, float] = {}
     run_id = _iniciar_run_supabase()
 
     def _notificar(idx: int, nombre: str) -> None:
@@ -178,55 +181,77 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
         if progress_callback:
             progress_callback(nombre, idx + 1, total)
 
+    def _ok(etapa: str, t0: float, detalle: str = "") -> None:
+        dur = monotonic() - t0
+        duraciones[etapa] = dur
+        msg = f"[pipeline] ✅ {etapa} ({dur:.1f}s)"
+        if detalle:
+            msg += f" — {detalle}"
+        logger.info(msg)
+        resultados[etapa] = True
+
+    def _err(etapa: str, t0: float, exc: Exception) -> None:
+        dur = monotonic() - t0
+        duraciones[etapa] = dur
+        logger.error(
+            f"[pipeline] ❌ {etapa} falló ({dur:.1f}s): {exc}\n"
+            + traceback.format_exc()
+        )
+
     # ── 1. RSS scraping ───────────────────────────────────────────────────────
     etapa = "RSS scraping"
     _notificar(0, etapa)
+    t0 = monotonic()
     try:
         from scrapers.rss_scraper import scrapear_todos
         posts_rss = scrapear_todos()
         guardados = _guardar_posts(posts_rss)
-        logger.info(f"[pipeline] RSS: {len(posts_rss)} items, {guardados} guardados")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{len(posts_rss)} items, {guardados} guardados")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── 1.5. Documentos oficiales ─────────────────────────────────────────────
     etapa = "Documentos oficiales"
     _notificar(1, etapa)
+    t0 = monotonic()
     try:
         from scrapers.official_docs_scraper import scrapear_y_guardar
         guardados = scrapear_y_guardar()
-        logger.info(f"[pipeline] docs oficiales: {guardados} guardados")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{guardados} guardados")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── 2. Twitter scraping ───────────────────────────────────────────────────
     etapa = "Twitter scraping"
     _notificar(2, etapa)
+    t0 = monotonic()
     try:
         from scrapers.twitter_scraper import scrapear_todos as tw_todos
         posts_tw = tw_todos()
         guardados = _guardar_posts(posts_tw)
-        logger.info(f"[pipeline] Twitter: {len(posts_tw)} items, {guardados} guardados")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{len(posts_tw)} items, {guardados} guardados")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
+
+    # Leer actor_ids una sola vez — se reutiliza en etapas 5, 6 y resumen final
+    actor_ids = _leer_actor_ids_con_posts()
+    logger.info(f"[pipeline] {len(actor_ids)} actores con posts en Supabase")
 
     # ── 3. Actores emergentes ─────────────────────────────────────────────────
     etapa = "Actores emergentes"
     _notificar(3, etapa)
+    t0 = monotonic()
     try:
         from processing.emerging_actors import get_emerging_actors
         emergentes = get_emerging_actors(min_mentions=3)
-        logger.info(f"[pipeline] emergentes detectados: {len(emergentes)}")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{len(emergentes)} detectados")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── 4. Embeddings ─────────────────────────────────────────────────────────
     etapa = "Embeddings"
     _notificar(4, etapa)
+    t0 = monotonic()
     try:
         from processing.embeddings import get_embeddings
         from supabase import create_client
@@ -238,104 +263,112 @@ def run(progress_callback: ProgressCallback | None = None) -> dict[str, bool]:
             textos = [
                 f"{p.get('titulo', '')} {p.get('resumen', '')}".strip()
                 for p in posts
+                if (p.get("titulo") or p.get("resumen"))  # saltar posts completamente vacíos
             ]
             if textos:
                 embeddings = get_embeddings(textos)
-                logger.info(f"[pipeline] embeddings: {sum(1 for e in embeddings if e)}/{len(textos)} generados")
-        resultados[etapa] = True
+                generados = sum(1 for e in embeddings if e)
+                _ok(etapa, t0, f"{generados}/{len(textos)} generados (en memoria, sin persistir)")
+            else:
+                _ok(etapa, t0, "sin textos para procesar")
+        else:
+            _ok(etapa, t0, "sin credenciales Supabase")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── 5. Análisis de sentimiento ────────────────────────────────────────────
     etapa = "Análisis de sentimiento"
     _notificar(5, etapa)
+    t0 = monotonic()
     try:
         from processing.sentiment import get_actor_sentiment_summary
-        actor_ids = _leer_actor_ids_con_posts()
-        for actor_id in actor_ids[:10]:  # límite conservador para free tier
+        limite = min(len(actor_ids), 10)  # límite conservador para free tier
+        for actor_id in actor_ids[:limite]:
             get_actor_sentiment_summary(actor_id)
-        logger.info(f"[pipeline] sentimiento calculado para {min(len(actor_ids), 10)} actores")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{limite}/{len(actor_ids)} actores procesados (límite free tier)")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── 6. Detección de temas ─────────────────────────────────────────────────
     etapa = "Detección de temas"
     _notificar(6, etapa)
+    t0 = monotonic()
     try:
         from processing.topic_detection import get_actor_topics
-        actor_ids = _leer_actor_ids_con_posts()
         for actor_id in actor_ids:
             get_actor_topics(actor_id, top_n=5)
-        logger.info(f"[pipeline] temas detectados para {len(actor_ids)} actores")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{len(actor_ids)} actores")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
-    # ── 7. PageRank ───────────────────────────────────────────────────────────
+    # ── 7. PageRank + Influencia Social ──────────────────────────────────────
     etapa = "PageRank"
     _notificar(7, etapa)
+    t0 = monotonic()
     try:
-        from processing.influence_scorer import calculate_pagerank
+        from processing.influence_scorer import calculate_pagerank, calculate_social_influence
         scores = calculate_pagerank()
-        logger.info(f"[pipeline] PageRank calculado para {len(scores)} actores")
-        resultados[etapa] = True
+        social = calculate_social_influence()
+        _ok(etapa, t0, f"PageRank: {len(scores)} actores, Social: {len(social)} actores")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── 7.5. Sincronización temática ──────────────────────────────────────────
     etapa = "Sincronización temática"
     _notificar(8, etapa)
+    t0 = monotonic()
     try:
         from processing.synchrony_detector import detect_synchrony, guardar_en_supabase
         resultados_sync = detect_synchrony(time_window_hours=6, dias=90)
         guardar_en_supabase(resultados_sync)
         significativos = sum(1 for r in resultados_sync if r["es_significativo"])
-        logger.info(f"[pipeline] sincronización: {len(resultados_sync)} pares, {significativos} significativos")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{len(resultados_sync)} pares, {significativos} significativos")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── 8. Construcción del grafo ─────────────────────────────────────────────
     etapa = "Construcción del grafo"
     _notificar(9, etapa)
+    t0 = monotonic()
+    _grafo_actual = None
     try:
         from graph.build_graph import build_influence_graph
         G = build_influence_graph()
-        # Guardar el grafo en session para usarlo en el paso siguiente
         _grafo_actual = G
-        logger.info(f"[pipeline] grafo: {G.number_of_nodes()} nodos, {G.number_of_edges()} aristas")
-        resultados[etapa] = True
+        _ok(etapa, t0, f"{G.number_of_nodes()} nodos, {G.number_of_edges()} aristas")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
-        _grafo_actual = None
+        _err(etapa, t0, e)
 
     # ── 9. Exportación HTML ───────────────────────────────────────────────────
     etapa = "Exportación HTML"
     _notificar(10, etapa)
+    t0 = monotonic()
     try:
         from graph.export_viz import export_to_html
         if _grafo_actual is not None:
             html_path = export_to_html(_grafo_actual)
-            logger.info(f"[pipeline] HTML exportado → {html_path}")
-            resultados[etapa] = True
+            _ok(etapa, t0, f"→ {html_path}")
         else:
             logger.warning("[pipeline] sin grafo disponible para exportar")
     except Exception as e:
-        logger.error(f"[pipeline] {etapa} falló: {e}")
+        _err(etapa, t0, e)
 
     # ── Resumen final ─────────────────────────────────────────────────────────
     exitosas = sum(1 for ok in resultados.values() if ok)
-    logger.info(f"[pipeline] COMPLETADO — {exitosas}/{total} etapas exitosas")
+    tiempo_total = sum(duraciones.values())
+    logger.info(
+        f"[pipeline] COMPLETADO — {exitosas}/{total} etapas exitosas "
+        f"en {tiempo_total:.1f}s total"
+    )
     for etapa_nombre, ok in resultados.items():
+        dur = duraciones.get(etapa_nombre, 0)
         status = "✅" if ok else "❌"
-        logger.info(f"[pipeline]   {status} {etapa_nombre}")
+        logger.info(f"[pipeline]   {status} {etapa_nombre} ({dur:.1f}s)")
 
     # Registrar resultado en Supabase
-    actores_ids = _leer_actor_ids_con_posts()
     total_posts = _contar_posts_total()
     twitter_tiene_datos = resultados.get("Twitter scraping", False)
-    _finalizar_run_supabase(run_id, resultados, total_posts, len(actores_ids), twitter_tiene_datos)
+    _finalizar_run_supabase(run_id, resultados, total_posts, len(actor_ids), twitter_tiene_datos)
 
     return resultados
 

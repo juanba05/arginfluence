@@ -31,6 +31,7 @@ from config import (
     LOG_DATE_FORMAT,
     LOG_LEVEL,
 )
+from processing.sanitizer import limpiar_texto_para_nlp
 
 logging.basicConfig(format=LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
 logger = logging.getLogger("sentiment")
@@ -184,11 +185,15 @@ def get_actor_sentiment_summary(actor_id: str) -> dict:
         logger.info(f"[sentiment] {actor_id}: sin posts en Supabase")
         return vacio
 
-    # Combinar título + resumen como texto a analizar
+    # Combinar título + resumen, normalizar y detectar injection
     textos = [
-        f"{p.get('titulo', '')} {p.get('resumen', '')}".strip()
+        limpiar_texto_para_nlp(
+            f"{p.get('titulo', '')} {p.get('resumen', '')}".strip(),
+            actor_id=actor_id,
+        )
         for p in posts
     ]
+    textos = [t for t in textos if t]  # descartar los que quedaron vacíos
 
     sentimientos = analyze_sentiment(textos)
 

@@ -337,6 +337,8 @@
       "nombre": "TN (Todo Noticias)",
       "twitter": "@todonoticias",
       "categoria": "medio",
+      "rss": "https://tn.com.ar/arc/outboundfeeds/rss/?outputType=xml",
+      "rss_verificado": true,
       "activo": true
     },
     {
@@ -360,6 +362,7 @@
       "nombre": "Página 12",
       "twitter": "@pagina12",
       "categoria": "medio",
+      "rss": "https://www.pagina12.com.ar/arc/outboundfeeds/rss/secciones/el-pais/notas",
       "activo": true
     },
     {

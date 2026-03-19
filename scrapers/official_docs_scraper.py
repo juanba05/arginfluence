@@ -89,12 +89,18 @@ def _parsear_fecha_rss(fecha_str: str | None) -> str | None:
 def _fetch_rss(url: str, max_items: int) -> list[dict]:
     """
     Descarga y parsea un feed RSS. Devuelve lista de items normalizados.
-    Reintenta hasta SCRAPING_MAX_RETRIES veces.
+    Reintenta hasta SCRAPING_MAX_RETRIES veces con timeout por socket.
     """
+    import socket
     import feedparser
     for intento in range(SCRAPING_MAX_RETRIES):
         try:
-            feed = feedparser.parse(url)
+            _prev_timeout = socket.getdefaulttimeout()
+            socket.setdefaulttimeout(SCRAPING_REQUEST_TIMEOUT_S)
+            try:
+                feed = feedparser.parse(url)
+            finally:
+                socket.setdefaulttimeout(_prev_timeout)
             if feed.bozo and not feed.entries:
                 raise ValueError(f"Feed inválido: {feed.bozo_exception}")
             return feed.entries[:max_items]

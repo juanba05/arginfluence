@@ -378,9 +378,27 @@ def guardar_en_supabase(resultados: list[dict]) -> None:
             }
             for r in significativos
         ]
-        client.table("synchrony_scores").upsert(
-            rows, on_conflict="actor_a,actor_b"
-        ).execute()
-        logger.info(f"[synchrony] {len(rows)} pares guardados en Supabase")
+        try:
+            client.table("synchrony_scores").upsert(
+                rows, on_conflict="actor_a,actor_b"
+            ).execute()
+            logger.info(f"[synchrony] {len(rows)} pares guardados en Supabase")
+        except Exception as e_inner:
+            # Si falla por columna es_ruido_probable inexistente, reintentar sin ella
+            if "es_ruido_probable" in str(e_inner).lower() or "column" in str(e_inner).lower():
+                logger.warning(
+                    "[synchrony] columna es_ruido_probable no encontrada — "
+                    "guardando sin ese campo. Ejecutá el DDL en ESTADO.md para activarla."
+                )
+                rows_sin_ruido = [
+                    {k: v for k, v in row.items() if k != "es_ruido_probable"}
+                    for row in rows
+                ]
+                client.table("synchrony_scores").upsert(
+                    rows_sin_ruido, on_conflict="actor_a,actor_b"
+                ).execute()
+                logger.info(f"[synchrony] {len(rows_sin_ruido)} pares guardados (sin es_ruido_probable)")
+            else:
+                raise
     except Exception as e:
         logger.warning(f"[synchrony] error guardando en Supabase: {e}")

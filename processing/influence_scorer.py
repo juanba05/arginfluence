@@ -359,13 +359,9 @@ def calculate_social_influence() -> dict[str, dict]:
             )
 
     # Calcular engagement para medios: menciones recibidas * 1000
-    # Las menciones están en las aristas del grafo (actor A menciona a B)
+    # Usa la misma ventana de 90 días que el engagement de actores individuales
     menciones_a_medios: dict[str, int] = {a["id"]: 0 for a in actores if a.get("categoria") == "medio"}
-    for p in posts:
-        texto = f"{p.get('titulo', '')} {p.get('resumen', '')}".lower() if isinstance(p, dict) else ""
-
-    # Reconstruir conteo de menciones a medios desde posts completos
-    posts_completos_resp = client.table("posts").select("actor_id, titulo, resumen").execute()
+    posts_completos_resp = client.table("posts").select("actor_id, titulo, resumen").gte("publicado", corte).execute()
     posts_completos = posts_completos_resp.data or []
     handle_map = _handles_a_ids(actores)
     nombre_map = _construir_mapa_nombres(actores)
@@ -596,6 +592,115 @@ def get_tag_clusters() -> dict:
         }
 
     return resultado
+
+
+def get_influence_ranking_from_db(top_n: int = 10, cluster: str | None = None) -> list[dict]:
+    """
+    Lee el ranking de PageRank directamente desde Supabase sin recalcular.
+
+    Úsalo en el dashboard — el pipeline ya calculó y guardó los scores.
+    Solo llama a calculate_pagerank() si no hay datos en Supabase.
+    """
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return []
+
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        query = client.table("influence_scores").select("actor_id, pagerank_score").eq("cluster", "global")
+        resp = query.execute()
+        scores = {r["actor_id"]: r["pagerank_score"] for r in (resp.data or [])}
+    except Exception as e:
+        logger.warning(f"[influence_scorer] error leyendo ranking de DB: {e}")
+        return []
+
+    if not scores:
+        logger.info("[influence_scorer] sin scores en DB, calculando on-demand")
+        return get_influence_ranking(top_n=top_n, cluster=cluster)
+
+    actores = {a["id"]: a for a in _cargar_actores()}
+    etiquetas = _cargar_etiquetas()
+
+    items = [
+        {
+            "posicion": 0,
+            "actor_id": aid,
+            "nombre": actores.get(aid, {}).get("nombre", aid),
+            "espectro": etiquetas.get(aid, {}).get("espectro", "?"),
+            "score": round(score, 6),
+        }
+        for aid, score in scores.items()
+    ]
+
+    if cluster:
+        items = [i for i in items if i["espectro"] == cluster]
+
+    items.sort(key=lambda x: x["score"], reverse=True)
+    for i, item in enumerate(items[:top_n]):
+        item["posicion"] = i + 1
+
+    return items[:top_n]
+
+
+def get_social_influence_ranking_from_db(top_n: int = 10, cluster: str | None = None) -> list[dict]:
+    """
+    Lee el ranking de influencia social directamente desde Supabase sin recalcular.
+
+    Úsalo en el dashboard — el pipeline ya calculó y guardó los scores.
+    Solo llama a calculate_social_influence() si no hay datos en Supabase.
+    """
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return []
+
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        resp = client.table("social_influence_scores").select(
+            "actor_id, influencia_social, engagement_bruto, node_size"
+        ).execute()
+        rows = resp.data or []
+    except Exception as e:
+        logger.warning(f"[influence_scorer] error leyendo social ranking de DB: {e}")
+        return []
+
+    if not rows:
+        logger.info("[influence_scorer] sin social scores en DB, calculando on-demand")
+        return get_social_influence_ranking(top_n=top_n, cluster=cluster)
+
+    actores = {a["id"]: a for a in _cargar_actores()}
+    etiquetas = _cargar_etiquetas()
+    pageranks = {}
+    try:
+        from supabase import create_client
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        pr_resp = client.table("influence_scores").select("actor_id, pagerank_score").eq("cluster", "global").execute()
+        pageranks = {r["actor_id"]: r["pagerank_score"] for r in (pr_resp.data or [])}
+    except Exception:
+        pass
+
+    items = []
+    for r in rows:
+        aid = r["actor_id"]
+        espectro = etiquetas.get(aid, {}).get("espectro", "?")
+        if cluster and espectro != cluster:
+            continue
+        items.append({
+            "posicion": 0,
+            "actor_id": aid,
+            "nombre": actores.get(aid, {}).get("nombre", aid),
+            "espectro": espectro,
+            "categoria": actores.get(aid, {}).get("categoria", "?"),
+            "influencia_social": r.get("influencia_social", 0.0),
+            "engagement_bruto": r.get("engagement_bruto", 0),
+            "pagerank_score": pageranks.get(aid, 0.0),
+            "node_size": r.get("node_size", 10.0),
+        })
+
+    items.sort(key=lambda x: x["influencia_social"], reverse=True)
+    for i, item in enumerate(items[:top_n]):
+        item["posicion"] = i + 1
+
+    return items[:top_n]
 
 
 def get_influence_ranking(top_n: int = 10, cluster: str | None = None) -> list[dict]:

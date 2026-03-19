@@ -497,6 +497,8 @@ def _inyectar_ui(
 ) -> str:
     """Post-procesa el HTML de Pyvis inyectando el panel de UI completo."""
     datos_js = _construir_datos_js(graph, colores)
+    # Escapar </script> para que el JSON incrustado no cierre el tag prematuramente
+    datos_js = datos_js.replace("</script>", "<\\/script>").replace("</Script>", "<\\/Script>")
     leyenda_items = _construir_leyenda_items(colores, escala)
 
     inyeccion = (

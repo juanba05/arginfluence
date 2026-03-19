@@ -31,6 +31,7 @@ from config import (
     LOG_DATE_FORMAT,
     LOG_LEVEL,
 )
+from processing.sanitizer import limpiar_texto_para_nlp
 
 logging.basicConfig(format=LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
 logger = logging.getLogger("topic_detection")
@@ -173,6 +174,9 @@ def get_actor_topics(actor_id: str, top_n: int = 5) -> list[dict]:
     resumen = _construir_resumen_actor(posts)
     if not resumen:
         return []
+
+    # Detección de prompt injection (logging) + normalización
+    resumen = limpiar_texto_para_nlp(resumen, actor_id=actor_id)
 
     resultado = _classify_text(resumen)
     if not resultado:

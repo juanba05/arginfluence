@@ -30,6 +30,7 @@ from config import (
     LOG_DATE_FORMAT,
     LOG_LEVEL,
 )
+from processing.sanitizer import url_es_segura
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(format=LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
@@ -60,16 +61,26 @@ def fetch_feed(url: str) -> feedparser.FeedParserDict | None:
     """
     Descarga y parsea un feed RSS con reintentos automáticos.
 
+    Valida la URL contra SSRF antes de hacer el request.
     Intenta hasta SCRAPING_MAX_RETRIES veces con SCRAPING_RETRY_DELAY_S segundos
     de espera entre intentos. Devuelve None si todos los intentos fallan.
     """
+    if not url_es_segura(url):
+        logger.error(f"[rss_scraper] URL bloqueada por validación de seguridad: {url}")
+        return None
+
     for intento in range(1, SCRAPING_MAX_RETRIES + 1):
         try:
-            feed = feedparser.parse(
-                url,
-                request_headers={"User-Agent": "ArgInfluence/1.0 (research)"},
-                # feedparser usa urllib internamente; seteamos timeout via socket
-            )
+            import socket as _socket
+            _prev = _socket.getdefaulttimeout()
+            _socket.setdefaulttimeout(SCRAPING_REQUEST_TIMEOUT_S)
+            try:
+                feed = feedparser.parse(
+                    url,
+                    request_headers={"User-Agent": "ArgInfluence/1.0 (research)"},
+                )
+            finally:
+                _socket.setdefaulttimeout(_prev)
             # feedparser no lanza excepción ante errores HTTP, los expone en .status
             if feed.bozo and not feed.entries:
                 raise ValueError(f"Feed malformado o vacío: {feed.bozo_exception}")
