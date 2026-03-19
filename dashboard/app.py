@@ -654,24 +654,66 @@ def _seccion_emergentes():
         "La decisión de incorporarlos es tuya."
     )
 
+    etiquetas_data = _cargar_etiquetas()
+    actores_lista = _cargar_actores()
+    labels = etiquetas_data.get("labels", {})
+    colores = etiquetas_data["colores_grafo"]
+
+    # Mapas de actor_id → espectro y actor_id → nombre
+    actor_espectro = {aid: info["espectro"] for aid, info in labels.items()}
+    actor_nombre = {a["id"]: a["nombre"] for a in actores_lista}
+
+    # Filtro por espectro de quien menciona
+    espectros_disponibles = list(etiquetas_data["escala"].keys())
+    espectros_sel = st.multiselect(
+        "Filtrar por espectro de quien menciona",
+        options=espectros_disponibles,
+        default=espectros_disponibles,
+        format_func=lambda x: f"{x} — {etiquetas_data['escala'][x]}",
+        key="espectro_emergentes",
+    )
+
     with st.spinner("Buscando actores emergentes..."):
         emergentes = _cargar_emergentes()
 
-    if emergentes:
-        st.dataframe(
-            data=[
-                {
-                    "Handle": e["handle"],
-                    "Menciones": e["menciones"],
-                    "Mencionado por": ", ".join(e["mencionado_por"]),
-                }
-                for e in emergentes
-            ],
-            use_container_width=True,
-            hide_index=True,
+    if not emergentes:
+        st.info("Sin actores emergentes detectados (mínimo 3 menciones).")
+        return
+
+    filas = []
+    for e in emergentes:
+        # Espectros de quienes mencionan
+        espectros_mencionadores = [
+            actor_espectro.get(aid)
+            for aid in e["mencionado_por"]
+            if actor_espectro.get(aid)
+        ]
+        espectros_unicos = sorted(set(espectros_mencionadores))
+
+        # Filtro: si se seleccionaron espectros, skip si no hay intersección
+        if espectros_sel != espectros_disponibles and not any(
+            esp in espectros_sel for esp in espectros_unicos
+        ):
+            continue
+
+        nombres_mencionadores = [
+            actor_nombre.get(aid, aid) for aid in e["mencionado_por"]
+        ]
+        filas.append({
+            "Handle": e["handle"],
+            "Menciones": e["menciones"],
+            "Espectros": ", ".join(espectros_unicos) if espectros_unicos else "—",
+            "Mencionado por": ", ".join(nombres_mencionadores),
+        })
+
+    if filas:
+        st.dataframe(filas, use_container_width=True, hide_index=True)
+        st.caption(
+            f"{len(filas)} actores emergentes mostrados. "
+            "Columna 'Espectros': espectro ideológico de quienes los mencionaron."
         )
     else:
-        st.info("Sin actores emergentes detectados (mínimo 3 menciones).")
+        st.info("Sin actores emergentes para los espectros seleccionados.")
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
