@@ -1,7 +1,7 @@
 {
   "version": "1.0",
-  "total": 65,
-  "last_updated": "2025-03",
+  "total": 69,
+  "last_updated": "2026-03-20",
   "actors": [
     {
       "id": "milei_javier",
@@ -33,9 +33,9 @@
     {
       "id": "francos_guillermo",
       "nombre": "Guillermo Francos",
-      "twitter": "@FrancosGH",
+      "twitter": "@GAFrancosOk",
       "categoria": "politico",
-      "cargo_actual": "Jefe de Gabinete",
+      "cargo_actual": "Ex Jefe de Gabinete (reemplazado por Adorni, nov 2025)",
       "partido": "La Libertad Avanza",
       "activo": true
     },
@@ -96,7 +96,7 @@
     {
       "id": "manes_facundo",
       "nombre": "Facundo Manes",
-      "twitter": "@FacundoManes",
+      "twitter": "@ManesF",
       "categoria": "politico",
       "cargo_actual": "Diputado Nacional",
       "partido": "UCR",
@@ -141,7 +141,7 @@
     {
       "id": "kirchner_maximo",
       "nombre": "Máximo Kirchner",
-      "twitter": "@maximok_",
+      "twitter": null,
       "categoria": "politico",
       "cargo_actual": "Diputado Nacional",
       "partido": "La Cámpora",
@@ -168,7 +168,7 @@
     {
       "id": "feinmann_eduardo",
       "nombre": "Eduardo Feinmann",
-      "twitter": "@edufeinmann",
+      "twitter": "@edufeiok",
       "categoria": "periodista",
       "medio_principal": "LN+ / Radio Mitre",
       "activo": true
@@ -184,7 +184,7 @@
     {
       "id": "etchecopar_baby",
       "nombre": "Baby Etchecopar",
-      "twitter": "@etchecopar_baby",
+      "twitter": "@angeletchecopar",
       "categoria": "periodista",
       "medio_principal": "Radio 10",
       "activo": true
@@ -192,7 +192,7 @@
     {
       "id": "majul_luis",
       "nombre": "Luis Majul",
-      "twitter": "@luismajul",
+      "twitter": "@majulluis",
       "categoria": "periodista",
       "medio_principal": "TN / LN+",
       "activo": true
@@ -200,7 +200,7 @@
     {
       "id": "leuco_alfredo",
       "nombre": "Alfredo Leuco",
-      "twitter": "@alfredoleuco",
+      "twitter": "@alfleuco",
       "categoria": "periodista",
       "medio_principal": "Radio Mitre",
       "activo": true
@@ -208,7 +208,7 @@
     {
       "id": "bonelli_marcelo",
       "nombre": "Marcelo Bonelli",
-      "twitter": "@mbonelli1",
+      "twitter": "@BonelliOK",
       "categoria": "periodista",
       "medio_principal": "Radio Mitre / Clarín",
       "activo": true
@@ -216,7 +216,7 @@
     {
       "id": "castro_nelson",
       "nombre": "Nelson Castro",
-      "twitter": "@NelsonCastroOk",
+      "twitter": "@nelsonalcastro",
       "categoria": "periodista",
       "medio_principal": "TN",
       "activo": true
@@ -224,7 +224,7 @@
     {
       "id": "borghi_sandra",
       "nombre": "Sandra Borghi",
-      "twitter": "@SandraBorghi",
+      "twitter": "@BorghiSandra",
       "categoria": "periodista",
       "medio_principal": "TN",
       "activo": true
@@ -232,7 +232,7 @@
     {
       "id": "schargrodsky_ivan",
       "nombre": "Iván Schargrodsky",
-      "twitter": "@ivanschargrod",
+      "twitter": "@ischargro",
       "categoria": "periodista",
       "medio_principal": "Independiente",
       "activo": true
@@ -256,7 +256,7 @@
     {
       "id": "geuna_luciana",
       "nombre": "Luciana Geuna",
-      "twitter": "@lucigeuna",
+      "twitter": "@lucianageuna",
       "categoria": "periodista",
       "medio_principal": "CNN Radio",
       "activo": true
@@ -264,7 +264,7 @@
     {
       "id": "tenembaum_ernesto",
       "nombre": "Ernesto Tenembaum",
-      "twitter": "@tenembaum",
+      "twitter": "@ertenembaum",
       "categoria": "periodista",
       "medio_principal": "Radio Con Vos",
       "activo": true
@@ -272,7 +272,7 @@
     {
       "id": "odonnell_maria",
       "nombre": "María O'Donnell",
-      "twitter": "@mariaeodonnell",
+      "twitter": "@odonnellmaria",
       "categoria": "periodista",
       "medio_principal": "Radio Con Vos",
       "activo": true
@@ -288,7 +288,7 @@
     {
       "id": "verbitsky_horacio",
       "nombre": "Horacio Verbitsky",
-      "twitter": "@ververbits",
+      "twitter": "@VerbitskyH",
       "categoria": "periodista",
       "medio_principal": "El Cohete a la Luna",
       "activo": true
@@ -399,7 +399,7 @@
     {
       "id": "benegas_lynch_bertie",
       "nombre": "Bertie Benegas Lynch",
-      "twitter": "@bertie_bl",
+      "twitter": "@NYGBertie",
       "categoria": "influencer",
       "perfil": "Referente libertario joven, familia histórica del liberalismo argentino",
       "activo": true
@@ -407,7 +407,7 @@
     {
       "id": "gutierrez_inaki",
       "nombre": "Iñaki Gutiérrez",
-      "twitter": "@inakgutierrez",
+      "twitter": "@inakiigutierrez",
       "categoria": "influencer",
       "perfil": "Influencer digital LLA, contenido político masivo pro-gobierno",
       "activo": true
@@ -439,7 +439,7 @@
     {
       "id": "fernandez_ofelia",
       "nombre": "Ofelia Fernández",
-      "twitter": "@ofelifernandez",
+      "twitter": "@OfeFernandez_",
       "categoria": "influencer",
       "perfil": "Legisladora CABA, izquierda feminista joven, La Cámpora",
       "activo": true
@@ -447,7 +447,7 @@
     {
       "id": "rosemblat_pedro",
       "nombre": "Pedro Rosemblat",
-      "twitter": "@pedrorose_",
+      "twitter": "@PRosemblat",
       "categoria": "influencer",
       "perfil": "La Cámpora digital, entrevistador político militante",
       "activo": true
@@ -471,7 +471,7 @@
     {
       "id": "rebord_tomas",
       "nombre": "Tomás Rebord",
-      "twitter": "@tomirebord",
+      "twitter": "@tomasrebord",
       "categoria": "influencer",
       "perfil": "Entrevistador digital masivo, izquierda cultural, no militante directo",
       "activo": true
@@ -479,7 +479,7 @@
     {
       "id": "garganta_poderosa",
       "nombre": "La Garganta Poderosa",
-      "twitter": "@GargantaPoderosa",
+      "twitter": "@gargantapodero",
       "categoria": "influencer",
       "perfil": "Comunicación popular, movimientos sociales, villas, anti-ajuste",
       "activo": true
@@ -487,7 +487,7 @@
     {
       "id": "mengolini_julia",
       "nombre": "Julia Mengolini",
-      "twitter": "@juliamengolini",
+      "twitter": "@juliamengo",
       "categoria": "influencer",
       "perfil": "Comunicadora feminista, Furiosa (podcast), militante declarada",
       "activo": true
@@ -495,7 +495,7 @@
     {
       "id": "bercovich_alejandro",
       "nombre": "Alejandro Bercovich",
-      "twitter": "@bercovskyale",
+      "twitter": "@aleberco",
       "categoria": "influencer",
       "perfil": "Economista crítico LLA, Radio Con Vos, analítica de datos",
       "activo": true
@@ -519,7 +519,7 @@
     {
       "id": "pagni_carlos",
       "nombre": "Carlos Pagni",
-      "twitter": "@CarlosPagni",
+      "twitter": "@CarlosPagni2",
       "categoria": "influencer",
       "perfil": "La Nación/LN+, análisis político de largo plazo, no alineado",
       "activo": true
@@ -538,6 +538,37 @@
       "twitter": "@shilavilker",
       "categoria": "influencer",
       "perfil": "Consultora política, análisis opinión pública, no militante",
+      "activo": true
+    },
+    {
+      "id": "adorni_manuel",
+      "nombre": "Manuel Adorni",
+      "twitter": "@madorni",
+      "categoria": "politico",
+      "cargo_actual": "Jefe de Gabinete de Ministros",
+      "partido": "La Libertad Avanza",
+      "activo": true
+    },
+    {
+      "id": "medio_a24",
+      "nombre": "A24",
+      "twitter": "@A24COM",
+      "categoria": "medio",
+      "activo": true
+    },
+    {
+      "id": "medio_radiomitre",
+      "nombre": "Radio Mitre",
+      "twitter": "@radiomitre",
+      "categoria": "medio",
+      "activo": true
+    },
+    {
+      "id": "agarra_pala",
+      "nombre": "Agarrar la Pala",
+      "twitter": "@agarra_pala",
+      "categoria": "influencer",
+      "perfil": "Cuenta libertaria viral pro-LLA, contenido anti-casta y humor político",
       "activo": true
     }
   ]

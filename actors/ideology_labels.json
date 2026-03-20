@@ -8,11 +8,11 @@
     "EI": "Extrema izquierda"
   },
   "colores_grafo": {
-    "ED": "#8B0000",
-    "CD": "#64B5F6",
+    "ED": "#7B1FA2",
+    "CD": "#CE93D8",
     "C":  "#9E9E9E",
-    "CI": "#E57373",
-    "EI": "#B71C1C"
+    "CI": "#81D4FA",
+    "EI": "#0288D1"
   },
   "soft_tags_validos": [
     "mainstream_news", "tv_cable", "partidario_oficialismo", "partidario_oposicion",
@@ -152,6 +152,14 @@
     "tow_andy":               { "espectro": "C",  "institucional": 0.75, "confianza": "alta",  "criterio": "Analista electoral independiente. Datos electorales, neutral.",
                                 "soft_tags": ["periodismo_datos", "digital_nativo", "institucionalista"] },
     "vilker_shila":           { "espectro": "C",  "institucional": 0.75, "confianza": "alta",  "criterio": "Consultora política. Análisis opinión pública, no militante.",
-                                "soft_tags": ["periodismo_datos", "institucionalista"] }
+                                "soft_tags": ["periodismo_datos", "institucionalista"] },
+    "adorni_manuel":          { "espectro": "ED", "institucional": 0.60, "confianza": "alta",  "criterio": "Jefe de Gabinete LLA. Ex vocero presidencial, figura institucional del gobierno.",
+                                "soft_tags": ["libertario", "partidario_oficialismo", "politico_cargo", "digital_nativo"] },
+    "medio_a24":              { "espectro": "C",  "institucional": 0.70, "confianza": "alta",  "criterio": "Grupo América. Canal de noticias 24h, cobertura variada, sin sesgo marcado.",
+                                "soft_tags": ["mainstream_news", "tv_cable"] },
+    "medio_radiomitre":       { "espectro": "CD", "institucional": 0.75, "confianza": "alta",  "criterio": "Grupo Clarín. Radio más escuchada de Argentina, sesgo editorial afín al diario.",
+                                "soft_tags": ["mainstream_news", "anti_kirchnerista"] },
+    "agarra_pala":            { "espectro": "ED", "institucional": 0.10, "confianza": "alta",  "criterio": "Cuenta libertaria viral. Contenido anti-casta, pro-LLA, humor político agresivo.",
+                                "soft_tags": ["digital_nativo", "libertario", "anti_casta", "humor_politico", "anti_kirchnerista"] }
   }
 }
