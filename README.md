@@ -20,7 +20,6 @@ ArgInfluence responde esas preguntas de forma sistemática y reproducible, a par
 | ¿Qué actores tienen mayor engagement real? | Métrica compuesta (replies × 4 + likes × 3 + RT × 2 + views × 1) |
 | ¿Hay coordinación temática entre actores? | Detección de sincronía con embeddings semánticos |
 | ¿De qué habla cada actor? | Clasificación zero-shot con BART |
-| ¿Qué tono usa cada actor? | Análisis de sentimiento con DistilBERT multilingual |
 | ¿Qué voces nuevas están emergiendo? | Detección de handles no mapeados con alta frecuencia de mención |
 | ¿Cuál es el posicionamiento ideológico relativo de cada actor? | Etiquetado manual curado + eje institucional continuo |
 
@@ -39,9 +38,8 @@ Twitter/X (69 actores)
   Base de datos Supabase         ← PostgreSQL en la nube, RLS activo
         │
         ▼
-  Pipeline de análisis (8 etapas)
+  Pipeline de análisis (7 etapas)
   ├── Actores emergentes         ← handles no mapeados mencionados frecuentemente
-  ├── Análisis de sentimiento    ← DistilBERT multilingual (HuggingFace API)
   ├── Detección de temas         ← BART zero-shot (HuggingFace API)
   ├── PageRank                   ← NetworkX sobre grafo de menciones + RT + replies
   ├── Influencia social          ← engagement ponderado + PageRank compuesto
@@ -91,7 +89,6 @@ Cuatro filtros de ruido para reducir falsos positivos:
 | Base de datos | Supabase | PostgreSQL cloud, RLS por tabla |
 | Scraping Twitter | twscrape 0.16 | Autenticado via cookies browser |
 | NLP — Temas | BART (`facebook/bart-large-mnli`) | Zero-shot classification, HuggingFace API |
-| NLP — Sentimiento | DistilBERT multilingual | HuggingFace Inference API |
 | NLP — Embeddings | `intfloat/multilingual-e5-large` | dim=1024, batches de 20 |
 | Grafos | NetworkX + Pyvis | PageRank, spring_layout, export HTML |
 | Dashboard | Streamlit | 7 secciones, actualización on-demand |
@@ -108,7 +105,7 @@ Cuatro filtros de ruido para reducir falsos positivos:
 |---|---|---|
 | Políticos | 19 | Milei, Villarruel, Caputo, Adorni, Kirchner CFK, Kicillof, Massa, Bullrich, Macri |
 | Periodistas | 16 | Feinmann, Majul, Leuco, Bonelli, Verbitsky, Lijalad, Tenembaum, O'Donnell |
-| Medios | 12 | La Nación, Clarín, Infobae, TN, Perfil, Página 12, El Destape, C5N, A24, Radio Mitre |
+| Medios | 10 | La Nación, Clarín, Infobae, TN, Perfil, Página 12, El Destape, C5N, A24, Radio Mitre |
 | Influencers digitales | 22 | Laje, Lemoine, Rosemblat, Mengolini, Bercovich, Grabois, Rebord, Agarrar la Pala |
 
 **Espectro cubierto:** ED — CD — C — CI — EI (5 posiciones)
