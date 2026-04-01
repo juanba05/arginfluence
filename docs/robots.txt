@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://juanba05.github.io/arginfluence/sitemap.xml

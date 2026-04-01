@@ -1,6 +1,10 @@
 # ArgInfluence
 
-> Plataforma de análisis de influencia política argentina en redes sociales. Mapea quién influye a quién, detecta sincronización temática entre actores y sitúa cada voz en un eje ideológico-institucional.
+[![GitHub Pages](https://img.shields.io/badge/Demo-GitHub%20Pages-blue?logo=github)](https://juanba05.github.io/arginfluence/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Data: CC BY 4.0](https://img.shields.io/badge/Data-CC%20BY%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by/4.0/)
+
+> Plataforma de análisis de influencia política argentina en redes sociales. Mapea quién influye a quién en Twitter/X, detecta sincronización temática entre actores y sitúa cada voz en un eje ideológico-institucional. Cubre el espectro completo de la política argentina: oficialismo (La Libertad Avanza), oposición (peronismo, kirchnerismo, Unión por la Patria, JxC), periodistas, medios y nuevos influencers digitales.
 
 ---
 
@@ -153,3 +157,11 @@ actors/
 **Juan Bautista** — [@juanba05](https://github.com/juanba05)
 
 Proyecto de análisis político con aplicaciones en consultoría, investigación académica y comunicación institucional.
+
+---
+
+## Sitio web
+
+[https://juanba05.github.io/arginfluence/](https://juanba05.github.io/arginfluence/)
+
+**Palabras clave:** influencia política argentina · mapa político digital · análisis redes sociales política · Twitter política argentina · Milei redes sociales · Kirchner Twitter · ecosistema mediático argentino · actores políticos digitales · PageRank política · polarización política argentina · influencers políticos argentina

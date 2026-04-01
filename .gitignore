@@ -66,3 +66,9 @@ supabase_schema.sql
 ESTADO.md
 SEGURIDAD.md
 .claude/
+
+# Archivos internos — no públicos
+CLAUDE.md
+*.bat
+*.vbs
+accounts.db

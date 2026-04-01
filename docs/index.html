@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- SEO principal -->
+  <title>ArgInfluence — Análisis de influencia política argentina en redes sociales</title>
+  <meta name="description" content="ArgInfluence mapea la influencia política en Argentina: quién influye a quién en Twitter/X, coordinación temática entre actores y posicionamiento ideológico. 69 actores monitoreados con PageRank, embeddings y clasificación zero-shot.">
+  <meta name="keywords" content="influencia política argentina, análisis redes sociales política argentina, mapa político digital argentina, Twitter política argentina, Milei redes sociales, Kirchner Twitter, actores políticos digitales, influencers políticos argentina, PageRank política, ecosistema mediático argentino, análisis político digital, coordinación temática política argentina, periodistas argentinos Twitter, medios argentinos redes sociales, La Libertad Avanza digital, peronismo redes sociales, ArgInfluence">
+  <meta name="author" content="Juan Bautista — juanba05">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+  <link rel="canonical" href="https://juanba05.github.io/arginfluence/">
+  <meta name="language" content="Spanish">
+  <meta name="geo.region" content="AR">
+  <meta name="geo.country" content="Argentina">
+
+  <!-- Open Graph (LinkedIn, Facebook, WhatsApp) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ArgInfluence">
+  <meta property="og:title" content="ArgInfluence — Influencia política argentina en redes sociales">
+  <meta property="og:description" content="Mapa interactivo de influencia política argentina. 69 actores analizados con PageRank, detección de sincronización temática y clasificación ideológica. Políticos, periodistas, medios e influencers digitales.">
+  <meta property="og:url" content="https://juanba05.github.io/arginfluence/">
+  <meta property="og:locale" content="es_AR">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ArgInfluence — Influencia política argentina en redes sociales">
+  <meta name="twitter:description" content="Mapa de influencia política argentina: 69 actores, PageRank, sincronización temática, eje ideológico-institucional. Basado en datos reales de Twitter/X.">
+  <meta name="twitter:site" content="@juanba05">
+
+  <!-- Seguridad: Content Security Policy via meta tag -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-ancestors 'none';">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta http-equiv="X-Frame-Options" content="DENY">
+  <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Permissions-Policy" content="geolocation=(), microphone=(), camera=()">
+
+  <!-- Schema.org JSON-LD (Google Rich Results) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ArgInfluence",
+    "url": "https://juanba05.github.io/arginfluence/",
+    "description": "Plataforma de análisis de influencia política argentina en redes sociales. Mapea quién influye a quién en Twitter/X mediante PageRank, detecta coordinación temática con embeddings semánticos y clasifica actores en un eje ideológico-institucional.",
+    "applicationCategory": "DataVisualization",
+    "applicationSubCategory": "Political Analysis",
+    "operatingSystem": "Web",
+    "inLanguage": "es-AR",
+    "keywords": "influencia política argentina, análisis redes sociales, Twitter política, PageRank, ecosistema político digital",
+    "author": {
+      "@type": "Person",
+      "name": "Juan Bautista",
+      "url": "https://github.com/juanba05"
+    },
+    "about": {
+      "@type": "Thing",
+      "name": "Influencia política en redes sociales",
+      "description": "Análisis cuantitativo del ecosistema político-mediático argentino en Twitter/X"
+    },
+    "featureList": [
+      "Mapa de influencia política con PageRank",
+      "Detección de sincronización temática",
+      "Clasificación ideológica (ED → EI)",
+      "Detección de actores emergentes",
+      "Dashboard interactivo",
+      "69 actores monitoreados"
+    ]
+  }
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    "name": "ArgInfluence — Actores políticos argentinos",
+    "description": "Dataset de 69 actores políticos argentinos con clasificación ideológica (espectro ED/CD/C/CI/EI), nivel institucional continuo y etiquetas de contenido.",
+    "url": "https://github.com/juanba05/arginfluence",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "inLanguage": "es-AR",
+    "keywords": ["política argentina", "influencia política", "redes sociales", "Twitter", "ideología"],
+    "creator": {
+      "@type": "Person",
+      "name": "Juan Bautista"
+    },
+    "distribution": {
+      "@type": "DataDownload",
+      "encodingFormat": "application/json",
+      "contentUrl": "https://github.com/juanba05/arginfluence/blob/master/actors/seed_actors.json"
+    }
+  }
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --bg2: #161b22;
+      --bg3: #21262d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text2: #8b949e;
+      --accent: #58a6ff;
+      --accent2: #3fb950;
+      --ed: #7B1FA2;
+      --cd: #CE93D8;
+      --c:  #9E9E9E;
+      --ci: #81D4FA;
+      --ei: #0288D1;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ── HEADER ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 100;
+    }
+    .logo { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px; }
+    .logo span { color: var(--accent); }
+    nav a { color: var(--text2); margin-left: 1.5rem; font-size: 0.9rem; }
+    nav a:hover { color: var(--text); text-decoration: none; }
+
+    /* ── HERO ── */
+    .hero {
+      max-width: 900px;
+      margin: 5rem auto 4rem;
+      padding: 0 2rem;
+      text-align: center;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -1px;
+      margin-bottom: 1.5rem;
+    }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .hero p {
+      font-size: 1.15rem;
+      color: var(--text2);
+      max-width: 650px;
+      margin: 0 auto 2.5rem;
+    }
+    .cta-group { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: opacity 0.15s;
+      cursor: pointer;
+    }
+    .btn:hover { opacity: 0.85; text-decoration: none; }
+    .btn-primary { background: var(--accent); color: #0d1117; }
+    .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+
+    /* ── STATS ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      max-width: 900px;
+      margin: 0 auto 5rem;
+    }
+    .stat {
+      background: var(--bg2);
+      padding: 1.5rem 1rem;
+      text-align: center;
+    }
+    .stat-number { font-size: 2.2rem; font-weight: 800; color: var(--accent2); }
+    .stat-label { font-size: 0.8rem; color: var(--text2); margin-top: 0.25rem; }
+
+    /* ── SECTION ── */
+    section { max-width: 900px; margin: 0 auto 5rem; padding: 0 2rem; }
+    section h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── FEATURES ── */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+    .feature {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+    }
+    .feature-icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .feature h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; }
+    .feature p { font-size: 0.875rem; color: var(--text2); }
+
+    /* ── ESPECTRO ── */
+    .spectrum {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--bg3);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    /* ── ACTORES ── */
+    .actor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+    .actor-cat {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+    .actor-cat h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text2);
+      margin-bottom: 0.75rem;
+    }
+    .actor-cat ul { list-style: none; }
+    .actor-cat li {
+      font-size: 0.875rem;
+      padding: 0.2rem 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .actor-cat li:last-child { border-bottom: none; }
+    .actor-more { font-size: 0.8rem; color: var(--text2); margin-top: 0.5rem; }
+
+    /* ── METODOLOGÍA ── */
+    .method-list { display: flex; flex-direction: column; gap: 0.75rem; }
+    .method-item {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+    }
+    .method-step {
+      flex-shrink: 0;
+      width: 28px; height: 28px;
+      background: var(--accent);
+      color: #0d1117;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700;
+    }
+    .method-item h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.2rem; }
+    .method-item p { font-size: 0.85rem; color: var(--text2); }
+
+    /* ── PIPELINE VISUAL ── */
+    .pipeline {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.85rem;
+      color: var(--text2);
+      overflow-x: auto;
+    }
+    .pipeline .hl { color: var(--accent2); }
+    .pipeline .cm { color: var(--text2); }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem;
+      text-align: center;
+      color: var(--text2);
+      font-size: 0.875rem;
+    }
+    footer a { color: var(--text2); }
+    footer a:hover { color: var(--text); }
+
+    @media (max-width: 600px) {
+      header { padding: 0.75rem 1rem; }
+      nav a { margin-left: 0.75rem; }
+      .hero { margin-top: 3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Arg<span>Influence</span></div>
+  <nav>
+    <a href="#como-funciona">Metodología</a>
+    <a href="#actores">Actores</a>
+    <a href="https://github.com/juanba05/arginfluence" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- HERO -->
+  <div class="hero">
+    <h1>Mapa de <em>influencia política</em><br>argentina en redes sociales</h1>
+    <p>ArgInfluence analiza quién influye a quién en el ecosistema político-mediático argentino en Twitter/X. 69 actores monitoreados: políticos, periodistas, medios e influencers digitales.</p>
+    <div class="cta-group">
+      <a href="https://github.com/juanba05/arginfluence" class="btn btn-primary" rel="noopener">
+        <!-- GitHub icon inline SVG -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+        Ver en GitHub
+      </a>
+      <a href="#como-funciona" class="btn btn-secondary">Cómo funciona</a>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats" style="padding: 0 2rem; max-width: 900px; margin: 0 auto 5rem;">
+    <div class="stat"><div class="stat-number">69</div><div class="stat-label">Actores monitoreados</div></div>
+    <div class="stat"><div class="stat-number">5</div><div class="stat-label">Posiciones ideológicas</div></div>
+    <div class="stat"><div class="stat-number">7</div><div class="stat-label">Etapas de análisis</div></div>
+    <div class="stat"><div class="stat-number">30d</div><div class="stat-label">Ventana temporal</div></div>
+    <div class="stat"><div class="stat-number">4</div><div class="stat-label">Categorías de actores</div></div>
+  </div>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <h2>Qué analiza ArgInfluence</h2>
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon">🔗</div>
+        <h3>Red de influencia</h3>
+        <p>Grafo dirigido de menciones, retweets y replies. PageRank para determinar quién fija la agenda política.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📍</div>
+        <h3>Posicionamiento ideológico</h3>
+        <p>Eje X: espectro ED → EI. Eje Y: institucional vs. anti-sistema. Etiquetado manual curado con alta confianza.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔄</div>
+        <h3>Sincronización temática</h3>
+        <p>Detecta si actores de distintos espacios publican sobre los mismos temas en ventanas de 6 horas. Basado en Maier et al. (2021).</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📊</div>
+        <h3>Engagement real</h3>
+        <p>Métrica compuesta: replies × 4 + likes × 3 + RT × 2 + views × 1. Diferencia notoriedad percibida de influencia real.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔍</div>
+        <h3>Actores emergentes</h3>
+        <p>Detecta handles no mapeados mencionados con alta frecuencia por actores del seed. Señal temprana de nuevas voces relevantes.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🏷️</div>
+        <h3>Clasificación de temas</h3>
+        <p>BART zero-shot classifica cada post en temas predefinidos (economía, seguridad, política exterior, etc.) sin entrenamiento específico.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESPECTRO -->
+  <section>
+    <h2>Espectro ideológico cubierto</h2>
+    <div class="spectrum">
+      <span class="tag"><span class="dot" style="background:var(--ed)"></span>ED — Extrema derecha</span>
+      <span class="tag"><span class="dot" style="background:var(--cd)"></span>CD — Centro derecha</span>
+      <span class="tag"><span class="dot" style="background:var(--c)"></span>C — Centro</span>
+      <span class="tag"><span class="dot" style="background:var(--ci)"></span>CI — Centro izquierda</span>
+      <span class="tag"><span class="dot" style="background:var(--ei)"></span>EI — Extrema izquierda</span>
+    </div>
+    <p style="color:var(--text2); font-size:0.9rem;">Cada actor tiene además un valor continuo de <strong style="color:var(--text)">institucionalidad</strong> (0 = anti-sistema → 1 = institucional) que define su posición vertical en el grafo. Esto permite visualizar simultáneamente el posicionamiento ideológico y el grado de adhesión al sistema institucional.</p>
+  </section>
+
+  <!-- ACTORES -->
+  <section id="actores">
+    <h2>Actores mapeados</h2>
+    <div class="actor-grid">
+      <div class="actor-cat">
+        <h3>Políticos (19)</h3>
+        <ul>
+          <li>Javier Milei</li>
+          <li>Victoria Villarruel</li>
+          <li>Cristina Kirchner</li>
+          <li>Axel Kicillof</li>
+          <li>Mauricio Macri</li>
+          <li>Patricia Bullrich</li>
+          <li>Sergio Massa</li>
+        </ul>
+        <p class="actor-more">+ 12 más</p>
+      </div>
+      <div class="actor-cat">
+        <h3>Periodistas (16)</h3>
+        <ul>
+          <li>Eduardo Feinmann</li>
+          <li>Luis Majul</li>
+          <li>Alejandro Leuco</li>
+          <li>Horacio Verbitsky</li>
+          <li>Ernesto Tenembaum</li>
+          <li>Nelson Castro</li>
+          <li>Jonatan Viale</li>
+        </ul>
+        <p class="actor-more">+ 9 más</p>
+      </div>
+      <div class="actor-cat">
+        <h3>Medios (10)</h3>
+        <ul>
+          <li>La Nación</li>
+          <li>Clarín</li>
+          <li>Infobae</li>
+          <li>TN</li>
+          <li>Página 12</li>
+          <li>El Destape</li>
+          <li>A24</li>
+        </ul>
+        <p class="actor-more">+ 3 más</p>
+      </div>
+      <div class="actor-cat">
+        <h3>Influencers digitales (22)</h3>
+        <ul>
+          <li>Agustín Laje</li>
+          <li>Jony Viale</li>
+          <li>Lucas Romero</li>
+          <li>Ofelia Fernández</li>
+          <li>Juan Grabois</li>
+          <li>Iñaki Gutiérrez</li>
+          <li>Tomás Rebord</li>
+        </ul>
+        <p class="actor-more">+ 15 más</p>
+      </div>
+    </div>
+    <p style="margin-top:1rem; color:var(--text2); font-size:0.875rem;">
+      Los datos completos están disponibles en
+      <a href="https://github.com/juanba05/arginfluence/blob/master/actors/seed_actors.json">seed_actors.json</a>
+      e
+      <a href="https://github.com/juanba05/arginfluence/blob/master/actors/ideology_labels.json">ideology_labels.json</a>
+      bajo licencia CC BY 4.0.
+    </p>
+  </section>
+
+  <!-- CÓMO FUNCIONA -->
+  <section id="como-funciona">
+    <h2>Pipeline de análisis (7 etapas)</h2>
+    <div class="method-list">
+      <div class="method-item">
+        <div class="method-step">1</div>
+        <div>
+          <h3>Scraping Twitter/X</h3>
+          <p>twscrape recolecta hasta 200 tweets por actor en los últimos 30 días. Smart cutoff: retoma desde el último tweet guardado.</p>
+        </div>
+      </div>
+      <div class="method-item">
+        <div class="method-step">2</div>
+        <div>
+          <h3>Persistencia Supabase</h3>
+          <p>Posts guardados en PostgreSQL cloud con deduplicación. Datos de engagement: likes, retweets, replies, vistas.</p>
+        </div>
+      </div>
+      <div class="method-item">
+        <div class="method-step">3</div>
+        <div>
+          <h3>Detección de temas (BART)</h3>
+          <p>Clasificación zero-shot con facebook/bart-large-mnli vía HuggingFace API. Sin entrenamiento específico.</p>
+        </div>
+      </div>
+      <div class="method-item">
+        <div class="method-step">4</div>
+        <div>
+          <h3>PageRank</h3>
+          <p>NetworkX calcula PageRank sobre el grafo de menciones + RT + replies. Determina la influencia estructural de cada actor.</p>
+        </div>
+      </div>
+      <div class="method-item">
+        <div class="method-step">5</div>
+        <div>
+          <h3>Influencia social compuesta</h3>
+          <p>Combina PageRank con engagement ponderado. Diferencia la influencia de red de la capacidad de generar reacción.</p>
+        </div>
+      </div>
+      <div class="method-item">
+        <div class="method-step">6</div>
+        <div>
+          <h3>Sincronización temática</h3>
+          <p>Embeddings multilingual-e5-large + ventanas de 6h + ratio Poisson. Detecta coordinación temática entre pares de actores.</p>
+        </div>
+      </div>
+      <div class="method-item">
+        <div class="method-step">7</div>
+        <div>
+          <h3>Exportación del grafo</h3>
+          <p>spring_layout con X=espectro ideológico e Y=(1−institucional). Pyvis genera HTML interactivo con panel de detalle.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PREGUNTAS -->
+  <section>
+    <h2>Preguntas de investigación que habilita</h2>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.75rem;">
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; font-size:0.9rem; color:var(--text2);">
+        ¿La agenda de los <strong style="color:var(--text)">medios</strong> sigue a los <strong style="color:var(--text)">políticos</strong> o al revés?
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; font-size:0.9rem; color:var(--text2);">
+        ¿Qué tan <strong style="color:var(--text)">coordinada</strong> es la comunicación entre actores del mismo espacio?
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; font-size:0.9rem; color:var(--text2);">
+        ¿Los <strong style="color:var(--text)">influencers digitales</strong> amplifican a los medios mainstream o los desplazan?
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; font-size:0.9rem; color:var(--text2);">
+        ¿Qué diferencias de <strong style="color:var(--text)">engagement</strong> hay entre oficialismo y oposición?
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; font-size:0.9rem; color:var(--text2);">
+        ¿Qué actores del espectro <strong style="color:var(--text)">anti-sistema</strong> tienen mayor alcance real?
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; font-size:0.9rem; color:var(--text2);">
+        ¿Qué <strong style="color:var(--text)">nuevas voces</strong> están ganando relevancia en el ecosistema político digital?
+      </div>
+    </div>
+  </section>
+
+  <!-- APLICACIONES -->
+  <section>
+    <h2>Aplicaciones</h2>
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon">🏛️</div>
+        <h3>Consultoría política</h3>
+        <p>Entender el ecosistema de influencia para diseñar estrategias de comunicación y posicionamiento.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔬</div>
+        <h3>Investigación académica</h3>
+        <p>Dataset curado para estudios de comunicación política, análisis de redes y polarización.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📰</div>
+        <h3>Periodismo de datos</h3>
+        <p>Visualización de relaciones entre actores para reportajes sobre el ecosistema político-mediático.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- REFERENCIAS -->
+  <section>
+    <h2>Referencias académicas</h2>
+    <div style="display:flex; flex-direction:column; gap:0.5rem;">
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:0.9rem 1.25rem; font-size:0.875rem; color:var(--text2);">
+        <strong style="color:var(--text)">PageRank en análisis de influencia política:</strong> Brin &amp; Page (1998) aplicado a grafos de interacción en redes sociales.
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:0.9rem 1.25rem; font-size:0.875rem; color:var(--text2);">
+        <strong style="color:var(--text)">Detección de coordinación temática:</strong> Maier, D. et al. (2021). Applying LDA Topic Modeling in Communication Research. <em>Communication Methods and Measures.</em>
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:0.9rem 1.25rem; font-size:0.875rem; color:var(--text2);">
+        <strong style="color:var(--text)">Embeddings multilingues:</strong> Wang, L. et al. (2024). Multilingual E5 Text Embeddings. <em>arXiv:2402.05672.</em>
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:0.9rem 1.25rem; font-size:0.875rem; color:var(--text2);">
+        <strong style="color:var(--text)">Clasificación zero-shot:</strong> Yin, W. et al. (2019). Benchmarking Zero-shot Text Classification. <em>EMNLP 2019.</em>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>
+    ArgInfluence — Análisis de influencia política argentina en redes sociales
+    &nbsp;·&nbsp;
+    <a href="https://github.com/juanba05/arginfluence" rel="noopener">GitHub</a>
+    &nbsp;·&nbsp;
+    Datos bajo licencia <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>
+  </p>
+  <p style="margin-top:0.5rem;">
+    Desarrollado por <a href="https://github.com/juanba05" rel="noopener">Juan Bautista</a>
+  </p>
+</footer>
+
+</body>
+</html>
